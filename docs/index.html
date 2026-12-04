@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة مبيعات سوق إلكتروني متعدد الأسواق | Olist Marketplace Sales Dashboard</title>
+<link rel="stylesheet" href="kit.css"></head><body>
+<header class="top"><div class="wrap">
+<div class="bar"><span style="font-size:12px;letter-spacing:1.5px;opacity:.8">PROJECT 12 · PYTHON · 98K REAL ORDERS</span>
+<span><button class="pill" id="lang">English</button> <a class="pill" href="https://github.com/moamen-altanahy/olist-marketplace-dashboard">GitHub</a></span></div>
+<h1 data-ar="لوحة مبيعات سوق إلكتروني: 98 ألف طلب حقيقي في 27 ولاية" data-en="Marketplace sales dashboard: 98K real orders across 27 states"></h1>
+<p id="sub"></p></div></header>
+<nav class="tabs"><div class="wrap">
+<button data-tab="ov" data-ar="نظرة عامة" data-en="Overview"></button>
+<button data-tab="ge" data-ar="الولايات" data-en="States"></button>
+<button data-tab="de" data-ar="التوصيل والتقييم" data-en="Delivery and reviews"></button>
+<button data-tab="pa" data-ar="الدفع" data-en="Payments"></button>
+<button data-tab="ca" data-ar="الفئات" data-en="Categories"></button></div></nav>
+<main>
+<div class="card"><div class="filters" id="f-main"></div></div>
+<section class="sec" id="ov"><div class="grid kpis" id="k-ov"></div>
+<div class="card"><h3 data-ar="مبيعات المنتجات شهريا (R$)" data-en="Monthly product sales (R$)"></h3><div id="c-month"></div></div>
+<div class="grid two"><div class="card"><h3 data-ar="أعلى 10 فئات (اضغط لتصفية)" data-en="Top 10 categories (tap to filter)"></h3><div id="c-cat"></div></div>
+<div class="card"><h3 data-ar="أعلى 10 ولايات (اضغط لتصفية)" data-en="Top 10 states (tap to filter)"></h3><div id="c-st"></div></div></div>
+<div class="card note" id="insight"></div></section>
+<section class="sec" id="ge"><div class="card"><div id="t-ge"></div></div></section>
+<section class="sec" id="de"><div class="note card" data-ar="التوصيل والتقييم مقاسين على مستوى الطلب، فبيتأثروا بالولاية والفترة بس مش بالفئة." data-en="Delivery and reviews are order-level, so they respond to the state and period filters, not the category filter."></div>
+<div class="grid kpis" id="k-de"></div>
+<div class="card"><h3 data-ar="نسبة التوصيل المتأخر عن الموعد المقدّر" data-en="Share delivered after the promised date"></h3><div id="c-late"></div></div>
+<div class="card"><h3 data-ar="متوسط أيام التوصيل" data-en="Average delivery days"></h3><div id="c-days"></div></div>
+<div class="card"><h3 data-ar="متوسط التقييم (1 إلى 5)" data-en="Average review (1 to 5)"></h3><div id="c-rev"></div></div></section>
+<section class="sec" id="pa"><div class="card"><h3 data-ar="قيمة المدفوعات حسب الطريقة" data-en="Payment value by method"></h3><div id="c-pay"></div></div>
+<div class="card"><h3 data-ar="حصة كل طريقة شهريا" data-en="Monthly share by method"></h3><div id="c-payt"></div></div></section>
+<section class="sec" id="ca"><div class="card"><div id="t-ca"></div></div></section>
+</main>
+<footer id="foot"></footer>
+<script src="kit.js"></script><script src="app.js"></script></body></html>
