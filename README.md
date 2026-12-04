@@ -73,3 +73,6 @@ tests/test_olist.py    9 tests
 ## Screenshots
 
 `screenshots/s_ov.png`, `s_ge.png`, `s_de.png`, `s_pa.png` — captured at 390px wide.
+
+## Live API
+The live app (FastAPI on Vercel) serves the cube from `pipeline.py` with a state filter and CSV downloads under `/api/*.csv`; docs at `/docs`.
