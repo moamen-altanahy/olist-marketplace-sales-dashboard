@@ -1,2 +1,3 @@
 fastapi
 a2wsgi
+psycopg[binary]

@@ -4,9 +4,12 @@ import io
 import json
 import os
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 
+from pydantic import BaseModel
+
+from . import state_notes
 from .ui import PAGE
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cube.json")
@@ -121,3 +124,46 @@ def monthly_csv(state: str = Query(default="ALL"), frm: str = Query(default=""),
     r = compute(state, frm, to)["monthly"]
     return _csv("monthly.csv", ["month", "orders", "item_revenue", "delivered", "late"],
                 [[x["month"], x["orders"], x["revenue"], x["delivered"], x["late"]] for x in r])
+
+
+STATE_ORDERS = {}
+STATE_REVENUE = {}
+for _m, _s, _o, _p, _n, _sm, _l, _rc, _rs in D["cube"]:
+    STATE_ORDERS[STATES[_s]] = STATE_ORDERS.get(STATES[_s], 0) + _o
+for _m, _s, _c, _r, _f, _it, _o in D["items"]:
+    STATE_REVENUE[STATES[_s]] = STATE_REVENUE.get(STATES[_s], 0.0) + _r
+PAGE = PAGE.replace("{states}", "".join("<option>%s</option>" % s_ for s_ in STATES))
+
+
+class NoteIn(BaseModel):
+    state: str
+    body: str
+
+
+def _with_state(row):
+    out = dict(row)
+    out["orders"] = STATE_ORDERS.get(row["state"], 0)
+    out["revenue"] = round(STATE_REVENUE.get(row["state"], 0.0), 2)
+    return out
+
+
+@app.get("/api/state-notes")
+def get_state_notes():
+    if not state_notes.enabled():
+        raise HTTPException(503, "database not configured")
+    return {"notes": [_with_state(r) for r in state_notes.list_notes()]}
+
+
+@app.post("/api/state-notes", status_code=201)
+def post_state_note(n: NoteIn):
+    if not state_notes.enabled():
+        raise HTTPException(503, "database not configured")
+    if n.state not in STATES:
+        raise HTTPException(400, "unknown state")
+    body = " ".join(n.body.split())
+    if len(body) < 3 or len(body) > state_notes.NOTE_MAX:
+        raise HTTPException(400, "note must be 3 to %d characters" % state_notes.NOTE_MAX)
+    row = state_notes.add_note(n.state, body)
+    if row is None:
+        raise HTTPException(429, "note limit reached")
+    return _with_state(row)
