@@ -1,6 +1,6 @@
 # Multi-market e-commerce sales dashboard (Olist, Brazil)
 
-A sales dashboard built on **98,207 real orders** from the Olist Brazilian e-commerce public dataset (2017-01 to 2018-08). No synthetic rows, no placeholder numbers: every figure on the page is computed from the published CSVs by `pipeline.py`.
+A sales dashboard built on **98,207 real orders** from the Olist Brazilian e-commerce public dataset (2017-01 to 2018-08). No generated rows, no placeholder numbers: every figure on the page is computed from the published CSVs by `pipeline.py`.
 
 **Live:** https://moamen-altanahy.github.io/olist-marketplace-sales-dashboard/
 
