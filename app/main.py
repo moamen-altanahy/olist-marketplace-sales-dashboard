@@ -2,15 +2,18 @@
 import csv
 import io
 import json
+import logging
 import os
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse, Response
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from pydantic import BaseModel
 
-from . import state_notes
+from . import hardening, state_notes, whats_new
 from .ui import PAGE
+
+log = logging.getLogger("olist.sales")
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cube.json")
 with open(DATA, encoding="utf-8") as fh:
@@ -18,6 +21,18 @@ with open(DATA, encoding="utf-8") as fh:
 MONTHS, STATES, CATS, PTYPES = D["months"], D["states"], D["cats"], D["ptypes"]
 
 app = FastAPI(title="Olist marketplace", docs_url="/docs", redoc_url=None)
+app.add_middleware(hardening.Hardening)
+
+
+@app.exception_handler(Exception)
+async def _unhandled(request: Request, exc: Exception):
+    """One JSON answer for an unexpected failure, with an id the log also carries."""
+    rid = getattr(request.state, "request_id", hardening.new_id())
+    log.exception("unhandled error request_id=%s path=%s", rid, request.url.path)
+    return JSONResponse(
+        {"detail": "server error; reference %s" % rid, "code": "server_error", "request_id": rid},
+        status_code=500,
+    )
 
 def _csv(name, header, rows):
     buf = io.StringIO()
@@ -36,6 +51,33 @@ def span(frm, to):
 
 def sel(state):
     return state if state in STATES else None
+
+
+_CACHE = {}
+_CACHE_MAX = 256
+
+
+def compute_cached(state, frm, to):
+    """The cube is read once at start-up, so a filter combination is built once."""
+    key = (state, frm, to)
+    if key in _CACHE:
+        return _CACHE[key]
+    if len(_CACHE) >= _CACHE_MAX:
+        _CACHE.clear()
+    value = compute(state, frm, to)
+    _CACHE[key] = value
+    return value
+
+
+def check_filters(state, frm, to):
+    """Refuse a filter that matches nothing instead of quietly widening it."""
+    if state != "ALL" and state not in STATES:
+        raise HTTPException(400, "unknown state; use ALL or one of: " + ", ".join(STATES))
+    for label, value in (("frm", frm), ("to", to)):
+        if value and value not in MONTHS:
+            raise HTTPException(
+                400, "unknown month in %s; use YYYY-MM from %s to %s" % (label, MONTHS[0], MONTHS[-1])
+            )
 
 
 def compute(state, frm, to):
@@ -88,40 +130,50 @@ def compute(state, frm, to):
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return PAGE
+    return PAGE.replace("</body>", whats_new.BADGE + "</body>")
 
 
 @app.get("/api/health")
-def health():
-    return {"ok": True, "orders": D["raw"]["orders"], "states": len(STATES), "categories": len(CATS), "dataset": "Olist Brazilian E-Commerce"}
+def health(request: Request):
+    return hardening.cached_json(
+        request,
+        {"ok": True, "orders": D["raw"]["orders"], "states": len(STATES),
+         "categories": len(CATS), "dataset": "Olist Brazilian E-Commerce"},
+        max_age=300,
+    )
 
 
 @app.get("/api/meta")
-def meta():
-    return {"months": MONTHS, "states": STATES}
+def meta(request: Request):
+    return hardening.cached_json(request, {"months": MONTHS, "states": STATES}, max_age=300)
 
 
 @app.get("/api/overview")
-def overview(state: str = Query(default="ALL"), frm: str = Query(default=""), to: str = Query(default="")):
-    return compute(state, frm, to)
+def overview(request: Request, state: str = Query(default="ALL"), frm: str = Query(default=""),
+             to: str = Query(default="")):
+    check_filters(state, frm, to)
+    return hardening.cached_json(request, compute_cached(state, frm, to))
 
 
 @app.get("/api/states.csv")
 def states_csv(state: str = Query(default="ALL"), frm: str = Query(default=""), to: str = Query(default="")):
-    r = compute(state, frm, to)["states"]
+    check_filters(state, frm, to)
+    r = compute_cached(state, frm, to)["states"]
     return _csv("states.csv", ["state", "orders", "item_revenue", "late_deliveries", "delivered", "late_rate"],
                 [[x["state"], x["orders"], x["revenue"], x["late"], x["delivered"], x["late_rate"]] for x in r])
 
 
 @app.get("/api/categories.csv")
 def categories_csv(state: str = Query(default="ALL"), frm: str = Query(default=""), to: str = Query(default="")):
-    r = compute(state, frm, to)["categories"]
+    check_filters(state, frm, to)
+    r = compute_cached(state, frm, to)["categories"]
     return _csv("categories.csv", ["category", "item_revenue", "items"], [[x["category"], x["revenue"], x["items"]] for x in r])
 
 
 @app.get("/api/monthly.csv")
 def monthly_csv(state: str = Query(default="ALL"), frm: str = Query(default=""), to: str = Query(default="")):
-    r = compute(state, frm, to)["monthly"]
+    check_filters(state, frm, to)
+    r = compute_cached(state, frm, to)["monthly"]
     return _csv("monthly.csv", ["month", "orders", "item_revenue", "delivered", "late"],
                 [[x["month"], x["orders"], x["revenue"], x["delivered"], x["late"]] for x in r])
 
@@ -155,7 +207,14 @@ def get_state_notes():
 
 
 @app.post("/api/state-notes", status_code=201)
-def post_state_note(n: NoteIn):
+def post_state_note(n: NoteIn, request: Request):
+    ok, retry_after = hardening.limiter.allow("note:" + hardening.client_key(request), 10, 600)
+    if not ok:
+        raise HTTPException(
+            429,
+            "too many notes from this client; try again in %d seconds" % retry_after,
+            headers={"Retry-After": str(retry_after)},
+        )
     if not state_notes.enabled():
         raise HTTPException(503, "database not configured")
     if n.state not in STATES:
