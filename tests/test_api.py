@@ -203,5 +203,5 @@ def test_the_note_list_carries_the_state_numbers(client, monkeypatch):
 def test_the_page_carries_the_what_changed_badge(client):
     body = client.get("/").text
     assert "upgrade-badge" in body
-    assert '"tests": 34' in body
+    assert '"tests": 35' in body
     assert "what changed" in body
