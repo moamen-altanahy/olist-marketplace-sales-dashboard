@@ -99,7 +99,7 @@ def record(request, action, entity, entity_id, detail=None):
                 con.execute(
                     "INSERT INTO audit_log (actor, action, entity, entity_id, ip, request_id, detail) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb)",
-                    ("visitor", action, entity, str(entity_id), hardening.client_ip(request), rid,
+                    ("visitor", action, entity, str(entity_id), hardening.client_key(request), rid,
                      json.dumps(detail) if detail else None))
                 con.commit()
             finally:
