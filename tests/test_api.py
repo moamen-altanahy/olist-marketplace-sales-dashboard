@@ -169,7 +169,9 @@ def test_the_categories_csv_lists_the_top_lines(client):
 
 
 # ------------------------------------------------------------------ state notes
-def test_notes_answer_503_when_no_database_is_configured(client):
+def test_notes_answer_503_when_no_database_is_configured(client, monkeypatch):
+    # CI runs against a real database, so the unconfigured case is simulated rather than assumed
+    monkeypatch.setattr(state_notes, "enabled", lambda: False)
     assert client.get("/api/state-notes").status_code == 503
 
 

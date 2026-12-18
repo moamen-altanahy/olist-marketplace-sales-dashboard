@@ -114,7 +114,8 @@ def _translation():
     """The category slugs in the cube are the English names already; the CSV keeps the mapping honest."""
     out = {}
     if os.path.exists(TRANSLATION):
-        with open(TRANSLATION, newline="", encoding="utf-8") as fh:
+        # the file carries a byte-order mark on its first header
+        with open(TRANSLATION, newline="", encoding="utf-8-sig") as fh:
             for row in csv.DictReader(fh):
                 out[row["product_category_name"]] = row["product_category_name_english"]
     return out
