@@ -1,35 +1,14 @@
 {
-  "generated": true,
-  "generatedAt": "2026-12-18T11:12:01.405864+00:00",
-  "commit": "c285706eeb523b62473a4dd1f4f7e05e6537c79c",
-  "branch": "main",
-  "runId": "50283036808",
-  "runUrl": "https://github.com/moamen-altanahy/online-retail-sales-analysis/actions/runs/50283036808",
-  "tests": {
-    "unit": 22,
-    "integration": 0,
-    "e2e": 8,
-    "total": 30,
-    "passed": 30,
-    "failed": 0
-  },
-  "coverage": {
-    "statements": 77.0573566084788,
-    "branches": 77.0573566084788,
-    "functions": 77.0573566084788,
-    "lines": 77.0573566084788
-  },
-  "load": {
-    "p95Ms": 650.6,
-    "requests": 200,
-    "errors": 0
-  },
-  "whatsNew": [
-    "CI: every push runs the suite with coverage and writes the numbers on the status page",
-    "Health endpoint that checks the database and answers 503 when it is down",
-    "Status page with the real test count, coverage, last run and measured response time",
-    "Structured JSON logs: one line per request with the request id the response returns",
-    "Backup and restore drill that restores into a scratch database and compares row counts",
-    "Docs: architecture, decisions, runbook and case study"
-  ]
+  "generated": false,
+  "note": "Written by scripts/status-report.py from a real CI run. Until then every row says Pending.",
+  "commit": null,
+  "branch": null,
+  "runId": null,
+  "runUrl": null,
+  "tests": {"unit": 0, "integration": 0, "e2e": 0, "total": 0, "passed": 0, "failed": 0},
+  "coverage": {"statements": 0, "branches": 0, "functions": 0, "lines": 0},
+  "load": {"p95Ms": null, "requests": 0, "errors": 0},
+  "security": {"proven": false},
+  "restore": {"proven": false, "tables": 0},
+  "whatsNew": []
 }
