@@ -1,4 +1,7 @@
 """The dashboard API's behaviour, tested against the real app and the real cube."""
+import json
+import os
+
 from app import main, state_notes
 
 
@@ -6,11 +9,16 @@ def note_row(state="SP", body="Freight is the story here"):
     return {"id": 1, "state": state, "body": body, "created_at": "2026-12-08T10:00:00+00:00"}
 
 
+# The published cube is the reference the API has to agree with; the app itself never reads it.
+PUBLISHED = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                        "data", "cube.json"), encoding="utf-8"))
+
+
 # --------------------------------------------------------------- error handling
 def test_health_reports_the_dataset(client):
     body = client.get("/api/health").json()
     assert body["ok"] is True
-    assert body["orders"] == main.D["raw"]["orders"]
+    assert body["orders"] == PUBLISHED["raw"]["orders"]
     assert body["states"] == 27
 
 
@@ -97,7 +105,7 @@ def test_notes_are_limited_per_client(client, monkeypatch):
 # ------------------------------------------------------------------- the cube
 def test_the_default_overview_matches_the_dataset_total(client):
     body = client.get("/api/overview").json()
-    assert body["kpi"]["orders"] == main.D["raw"]["orders"]
+    assert body["kpi"]["orders"] == PUBLISHED["raw"]["orders"]
     assert len(body["monthly"]) == 20
     assert body["states"] and body["categories"] and body["payments"]
 
