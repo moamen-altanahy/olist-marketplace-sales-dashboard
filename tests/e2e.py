@@ -55,8 +55,8 @@ def test_summary():
     assert isinstance(r.json(), dict) and r.json(), "empty summary"
 
 
-def test_unknown_section_is_refused():
-    r = get("/api/overview?section=not_a_section")
+def test_unknown_filter_is_refused():
+    r = get("/api/overview?state=ZZ")
     assert r.status_code == 400, r.status_code
 
 
