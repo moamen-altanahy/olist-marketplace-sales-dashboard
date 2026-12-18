@@ -18,8 +18,15 @@ Vercel Authentication, so a stranger cannot open one.
 1. `main` is merged into `staging` so the branch is level with production code.
 2. The push to `staging` triggers CI, which runs the same suite against a throwaway database.
 3. The deploy job deploys that branch to the staging project.
-4. The staging database is seeded once: `npm run db:init` equivalent here is
-   `python scripts/seed-aggregates.py` for the facts plus the note table the app creates itself.
+4. The staging database is seeded once, with one command:
+
+   ```bash
+   DATABASE_URL=... python scripts/seed-staging.py
+   ```
+
+   It creates every table this app owns (`olist_order_fact`, `olist_item_fact`,
+   `olist_payment_fact`, `olist_dimension`, `olist_state_notes`, `audit_log`), loads the published
+   cube into the fact tables and prints the row count of each table so the seed can be checked.
 
 ## Verifying it by hand
 
