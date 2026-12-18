@@ -18,8 +18,8 @@ PUBLISHED = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.
 def test_health_reports_the_dataset(client):
     body = client.get("/api/health").json()
     assert body["ok"] is True
+    assert body["checks"]["db"]["ok"] is True
     assert body["orders"] == PUBLISHED["raw"]["orders"]
-    assert body["states"] == 27
 
 
 def test_every_answer_carries_a_request_id(client):

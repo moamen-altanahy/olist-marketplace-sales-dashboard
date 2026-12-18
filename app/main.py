@@ -196,11 +196,15 @@ def home():
 
 @app.get("/api/health")
 def health(request: Request):
-    return hardening.cached_json(
-        request,
-        _health_body(),
-        max_age=300,
-    )
+    """A health answer that checks the database instead of claiming to be fine."""
+    extra = set()
+    try:
+        raw, _cleaning, _tr = aggregates.raw_and_cleaning()
+        extra = {("orders", raw.get("orders"))}
+    except Exception:
+        pass
+    body, code = obs.health_answer("olist", _db_check, extra)
+    return JSONResponse(body, status_code=code)
 
 
 def _health_body():
