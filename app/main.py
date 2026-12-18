@@ -10,15 +10,30 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from pydantic import BaseModel
 
-from . import hardening, state_notes, whats_new
+from . import aggregates, audit, hardening, state_notes, whats_new
 from .ui import PAGE
 
 log = logging.getLogger("olist.sales")
 
-DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "cube.json")
-with open(DATA, encoding="utf-8") as fh:
-    D = json.load(fh)
-MONTHS, STATES, CATS, PTYPES = D["months"], D["states"], D["cats"], D["ptypes"]
+_DIMS = {"data": None}
+
+
+def dims():
+    """Months, states, categories and payment types come from the database, not a file."""
+    if _DIMS["data"] is None:
+        if not aggregates.enabled():
+            raise HTTPException(503, "database not configured")
+        aggregates.ensure_seeded()
+        _DIMS["data"] = aggregates.dimensions()
+    return _DIMS["data"]
+
+
+def months_list():
+    return dims()["month"]
+
+
+def states_list():
+    return dims()["state"]
 
 app = FastAPI(title="Olist marketplace", docs_url="/docs", redoc_url=None)
 app.add_middleware(hardening.Hardening)
@@ -44,13 +59,14 @@ def _csv(name, header, rows):
 
 
 def span(frm, to):
+    MONTHS = months_list()
     a = MONTHS.index(frm) if frm in MONTHS else 0
     b = MONTHS.index(to) if to in MONTHS else len(MONTHS) - 1
     return a, max(a, b)
 
 
 def sel(state):
-    return state if state in STATES else None
+    return state if state in states_list() else None
 
 
 _CACHE = {}
@@ -71,8 +87,9 @@ def compute_cached(state, frm, to):
 
 def check_filters(state, frm, to):
     """Refuse a filter that matches nothing instead of quietly widening it."""
-    if state != "ALL" and state not in STATES:
-        raise HTTPException(400, "unknown state; use ALL or one of: " + ", ".join(STATES))
+    MONTHS = months_list()
+    if state != "ALL" and state not in states_list():
+        raise HTTPException(400, "unknown state; use ALL or one of: " + ", ".join(states_list()))
     for label, value in (("frm", frm), ("to", to)):
         if value and value not in MONTHS:
             raise HTTPException(
@@ -81,71 +98,86 @@ def check_filters(state, frm, to):
 
 
 def compute(state, frm, to):
+    """One filtered view of the marketplace, every figure a SQL aggregate."""
+    MONTHS = months_list()
     a, b = span(frm, to)
     st = sel(state)
-    ok = lambda m, s: a <= m <= b and (st is None or STATES[s] == st)
-    orders = pay = dn = ds = late = rn = rs = 0
-    monthly = {m: {"month": MONTHS[m], "orders": 0, "revenue": 0.0, "late": 0, "delivered": 0} for m in range(a, b + 1)}
-    state_rows = {}
-    for m, s, o, p, n, sm, l, rcount, rsum in D["cube"]:
-        if not ok(m, s):
-            continue
-        orders += o; pay += p; dn += n; ds += sm; late += l; rn += rcount; rs += rsum
-        monthly[m]["orders"] += o; monthly[m]["late"] += l; monthly[m]["delivered"] += n
-        r = state_rows.setdefault(s, {"state": STATES[s], "orders": 0, "revenue": 0.0, "late": 0, "delivered": 0})
-        r["orders"] += o; r["late"] += l; r["delivered"] += n
-    rev = fr = items = 0
-    cat_rows = {}
-    for m, s, c, r, f, it, o in D["items"]:
-        if not ok(m, s):
-            continue
-        rev += r; fr += f; items += it
-        monthly[m]["revenue"] += r
-        state_rows.setdefault(s, {"state": STATES[s], "orders": 0, "revenue": 0.0, "late": 0, "delivered": 0})["revenue"] += r
-        cr = cat_rows.setdefault(c, {"category": CATS[c], "revenue": 0.0, "items": 0})
-        cr["revenue"] += r; cr["items"] += it
-    pay_rows = {}
-    for m, s, t, v, n in D["pay"]:
-        if ok(m, s):
-            pay_rows[PTYPES[t]] = pay_rows.get(PTYPES[t], 0.0) + v
-    kpi = {"orders": orders, "item_revenue": round(rev, 2), "freight": round(fr, 2), "items": items,
-           "avg_order_value": round(rev / orders, 2) if orders else None, "payments": round(pay, 2),
-           "late_rate": round(late / dn, 4) if dn else None,
-           "avg_delivery_days": round(ds / dn, 1) if dn else None,
-           "avg_review": round(rs / rn, 2) if rn else None,
-           "from": MONTHS[a], "to": MONTHS[b], "state": st or "ALL"}
-    for v in monthly.values():
-        v["revenue"] = round(v["revenue"], 2)
-    for v in state_rows.values():
-        v["revenue"] = round(v["revenue"], 2)
-        v["late_rate"] = round(v["late"] / v["delivered"], 4) if v["delivered"] else None
-    for v in cat_rows.values():
-        v["revenue"] = round(v["revenue"], 2)
-    return {"kpi": kpi,
-            "monthly": [monthly[k] for k in sorted(monthly)],
-            "states": sorted(state_rows.values(), key=lambda r: -r["revenue"]),
-            "categories": sorted(cat_rows.values(), key=lambda r: -r["revenue"]),
-            "payments": [{"type": k, "value": round(v, 2)} for k, v in sorted(pay_rows.items(), key=lambda kv: -kv[1])]}
+    agg = aggregates.aggregate(MONTHS[a], MONTHS[b], st)
+
+    k = agg["kpi"]
+    it = agg["items"]
+    orders = k["orders"]
+    rev = float(it["revenue"])
+    delivered = k["delivered"]
+    reviews = k["reviews"]
+    kpi = {
+        "orders": orders,
+        "item_revenue": round(rev, 2),
+        "freight": round(float(it["freight"]), 2),
+        "items": it["items"],
+        "avg_order_value": round(rev / orders, 2) if orders else None,
+        "payments": round(float(k["payments"]), 2),
+        "late_rate": round(k["late"] / delivered, 4) if delivered else None,
+        "avg_delivery_days": round(float(k["delivery_days_sum"]) / delivered, 1) if delivered else None,
+        "avg_review": round(float(k["review_sum"]) / reviews, 2) if reviews else None,
+        "from": MONTHS[a], "to": MONTHS[b], "state": st or "ALL",
+    }
+
+    by_month = {r["month"]: r for r in agg["monthly"]}
+    monthly = []
+    for i in range(a, b + 1):
+        month = MONTHS[i]
+        row = by_month.get(month)
+        monthly.append({"month": month,
+                        "orders": row["orders"] if row else 0,
+                        "revenue": round(float(row["revenue"]), 2) if row else 0.0,
+                        "late": row["late"] if row else 0,
+                        "delivered": row["delivered"] if row else 0})
+
+    state_rows = []
+    for r in agg["states"]:
+        state_rows.append({"state": r["state"], "orders": r["orders"], "revenue": round(float(r["revenue"]), 2),
+                           "late": r["late"], "delivered": r["delivered"],
+                           "late_rate": round(r["late"] / r["delivered"], 4) if r["delivered"] else None})
+    state_rows.sort(key=lambda r: -r["revenue"])
+
+    cat_rows = [{"category": r["category"], "revenue": round(float(r["revenue"]), 2), "items": r["items"]}
+                for r in agg["categories"]]
+
+    pay_rows = [{"type": r["payment_type"], "value": round(float(r["value"]), 2)} for r in agg["payments"]]
+
+    return {"kpi": kpi, "monthly": monthly, "states": state_rows, "categories": cat_rows, "payments": pay_rows}
 
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return PAGE.replace("</body>", whats_new.BADGE + "</body>")
+    page = PAGE.replace("{states}", "".join("<option>%s</option>" % x for x in states_list()))
+    return page.replace("</body>", whats_new.BADGE + "</body>")
 
 
 @app.get("/api/health")
 def health(request: Request):
     return hardening.cached_json(
         request,
-        {"ok": True, "orders": D["raw"]["orders"], "states": len(STATES),
-         "categories": len(CATS), "dataset": "Olist Brazilian E-Commerce"},
+        _health_body(),
         max_age=300,
     )
 
 
+def _health_body():
+    try:
+        raw, _cleaning, _tr = aggregates.raw_and_cleaning()
+        d = dims()
+        return {"ok": True, "orders": raw.get("orders"), "states": len(d["state"]),
+                "categories": len(d["category"]), "dataset": "Olist Brazilian E-Commerce"}
+    except Exception:
+        return {"ok": False, "dataset": "Olist Brazilian E-Commerce"}
+
+
 @app.get("/api/meta")
 def meta(request: Request):
-    return hardening.cached_json(request, {"months": MONTHS, "states": STATES}, max_age=300)
+    d = dims()
+    return hardening.cached_json(request, {"months": d["month"], "states": d["state"]}, max_age=300)
 
 
 @app.get("/api/overview")
@@ -178,13 +210,6 @@ def monthly_csv(state: str = Query(default="ALL"), frm: str = Query(default=""),
                 [[x["month"], x["orders"], x["revenue"], x["delivered"], x["late"]] for x in r])
 
 
-STATE_ORDERS = {}
-STATE_REVENUE = {}
-for _m, _s, _o, _p, _n, _sm, _l, _rc, _rs in D["cube"]:
-    STATE_ORDERS[STATES[_s]] = STATE_ORDERS.get(STATES[_s], 0) + _o
-for _m, _s, _c, _r, _f, _it, _o in D["items"]:
-    STATE_REVENUE[STATES[_s]] = STATE_REVENUE.get(STATES[_s], 0.0) + _r
-PAGE = PAGE.replace("{states}", "".join("<option>%s</option>" % s_ for s_ in STATES))
 
 
 class NoteIn(BaseModel):
@@ -193,9 +218,11 @@ class NoteIn(BaseModel):
 
 
 def _with_state(row):
+    """A note carries the state's all-time totals, computed by SQL."""
     out = dict(row)
-    out["orders"] = STATE_ORDERS.get(row["state"], 0)
-    out["revenue"] = round(STATE_REVENUE.get(row["state"], 0.0), 2)
+    totals = aggregates.state_totals().get(row["state"], {})
+    out["orders"] = totals.get("orders", 0)
+    out["revenue"] = round(totals.get("revenue", 0.0), 2)
     return out
 
 
@@ -217,7 +244,7 @@ def post_state_note(n: NoteIn, request: Request):
         )
     if not state_notes.enabled():
         raise HTTPException(503, "database not configured")
-    if n.state not in STATES:
+    if n.state not in states_list():
         raise HTTPException(400, "unknown state")
     body = " ".join(n.body.split())
     if len(body) < 3 or len(body) > state_notes.NOTE_MAX:
@@ -225,4 +252,12 @@ def post_state_note(n: NoteIn, request: Request):
     row = state_notes.add_note(n.state, body)
     if row is None:
         raise HTTPException(429, "note limit reached")
+    audit.record(request, "create", "state_note", row.get("id"), {"state": n.state})
     return _with_state(row)
+
+
+@app.get("/api/audit")
+def get_audit(request: Request):
+    if not audit.is_admin(request):
+        raise HTTPException(401, "audit log is admin only (X-Admin-Key)")
+    return {"entries": audit.entries()}
