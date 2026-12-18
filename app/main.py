@@ -10,7 +10,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from pydantic import BaseModel
 
-from . import aggregates, audit, hardening, state_notes, whats_new
+from . import aggregates, audit, hardening, observability as obs, state_notes, whats_new
+from . import status_page as status_page_mod
 from .ui import PAGE
 
 log = logging.getLogger("olist.sales")
@@ -147,6 +148,44 @@ def compute(state, frm, to):
     pay_rows = [{"type": r["payment_type"], "value": round(float(r["value"]), 2)} for r in agg["payments"]]
 
     return {"kpi": kpi, "monthly": monthly, "states": state_rows, "categories": cat_rows, "payments": pay_rows}
+
+
+def _db_check():
+    """The dependency this deployment has: the database behind the page and the notes."""
+    if not state_notes.enabled():
+        raise RuntimeError("DATABASE_URL is not set")
+    state_notes.init()
+    aggregates.ensure_seeded()
+
+
+STATUS_CFG = {
+    "name_en": "Olist Marketplace Sales Dashboard",
+    "name_ar": "\u062a\u062d\u0644\u064a\u0644 \u0645\u0628\u064a\u0639\u0627\u062a \u0633\u0648\u0642 \u0623\u0648\u0644\u064a\u0633\u062a",
+    "repo": "https://github.com/moamen-altanahy/olist-marketplace-sales-dashboard",
+    "live": os.environ.get("LIVE_URL", ""),
+    "staging": os.environ.get("STAGING_URL", ""),
+    "db_check": _db_check,
+    "seed_query": lambda: __import__("psycopg").connect(os.environ["DATABASE_URL"]).execute(
+        "select (select count(*) from olist_state_notes)::int + (select count(*) from olist_order_fact)::int").fetchone()[0],
+}
+
+
+@app.get("/status", response_class=HTMLResponse)
+def status_page():
+    return HTMLResponse(status_page_mod.render(STATUS_CFG))
+
+
+@app.get("/demo", response_class=HTMLResponse)
+def demo_page():
+    page = status_page_mod.DEMO_HTML
+    page = page.replace("{name_en}", STATUS_CFG["name_en"]).replace("{name_ar}", STATUS_CFG["name_ar"]).replace("{repo}", STATUS_CFG["repo"])
+    page = page.replace("{validation}", '"/api/state-notes", { method: "POST", body: JSON.stringify({ state: "ZZ", body: "" })')
+    return HTMLResponse(page)
+
+
+@app.get("/api/ops/status")
+def ops_status():
+    return obs.status_answer("olist", _db_check)
 
 
 @app.get("/", response_class=HTMLResponse)

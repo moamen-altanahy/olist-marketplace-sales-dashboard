@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app_pass
+          POSTGRES_DB: app_db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://app:app_pass@127.0.0.1:5432/app_db
+      APP_VERSION: '1.2.0'
+      GIT_COMMIT: ${{ github.sha }}
+      RATE_LIMIT: '100000'
+      LIVE_URL: 'https://olist-marketplace-sales-dashboard.vercel.app'
+      # the audit log is read with this key; the e2e suite proves the route refuses without it
+      ADMIN_KEY: 'ci-admin-key-7f3c1d'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest httpx coverage uvicorn
+      - name: Tests with coverage
+        run: |
+          coverage run -m pytest -q --junitxml=junit.xml
+          coverage json -o coverage.json
+          coverage report
+      - name: Start the app
+        run: |
+          uvicorn api.index:app --port 8000 > /tmp/app.log 2>&1 &
+          for i in $(seq 1 45); do
+            curl -sf http://127.0.0.1:8000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "app did not become healthy"; tail -40 /tmp/app.log; exit 1
+      - name: End-to-end suite
+        run: |
+          set -eo pipefail
+          python tests/e2e.py http://127.0.0.1:8000 2>&1 | tee e2e.log
+      - name: Load test (p95 budget 2000 ms)
+        env:
+          LOAD_URL: http://127.0.0.1:8000/api/overview
+          LOAD_REQUESTS: '200'
+          LOAD_CONCURRENCY: '10'
+          LOAD_OUT: load-results.json
+        run: node scripts/load-test.mjs
+      - name: Postgres client that matches the server
+        run: |
+          set -eo pipefail
+          # the dump must come from the same major version as the server (postgres:16), and the
+          # runner's own repo only ships a newer client. Install 16 from the PGDG repo; if that
+          # fails the job fails, it never falls back to a client that cannot restore.
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
+          https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16
+          /usr/lib/postgresql/16/bin/pg_dump --version
+      - name: Backup and restore drill
+        env:
+          DRILL_TABLES: 'olist_state_notes,olist_order_fact,olist_item_fact,audit_log'
+          DRILL_OUT: drill.json
+        run: |
+          set -eo pipefail
+          export PATH=/usr/lib/postgresql/16/bin:$PATH
+          pg_dump --version
+          python scripts/backup-restore-drill.py | tee drill.json
+      - name: Status numbers from this run
+        run: |
+          python scripts/status-report.py --coverage coverage.json --junit junit.xml \
+            --load load-results.json --e2e e2e.log --drill drill.json \
+            --whats-new docs/whats-new.json --out status.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-results
+          path: |
+            coverage.json
+            junit.xml
+            e2e.log
+            load-results.json
+            drill.json
+            status.json
+      - name: Commit the status file so the deployment shows this run
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          git config user.name "ci-status"
+          git config user.email "ci-status@users.noreply.github.com"
+          git add status.json
+          git diff --staged --quiet || git commit -m "chore(status): numbers from run ${{ github.run_id }} [skip ci]"
+          git push
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          # staging is a second Vercel project on the staging branch, not a preview deployment:
+          # previews on the free plan answer 302 to Vercel Authentication, so a stranger cannot open them.
+          VERCEL_PROJECT_ID: ${{ github.ref_name == 'staging' && secrets.VERCEL_PROJECT_ID_STAGING || secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "No VERCEL_TOKEN secret yet: the host deploys from the repository itself."
+            exit 0
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
