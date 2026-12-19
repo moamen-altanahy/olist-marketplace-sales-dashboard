@@ -21,6 +21,9 @@ def main():
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
     counts = aggregates.seed()
+    if not isinstance(counts, dict):
+        print("the seed did not report counts; refusing to say it worked", file=sys.stderr)
+        return 1
     limits_count = limits.seed()
     for table, n in counts.items():
         print("SEED table=%s rows=%d" % (table, n))
