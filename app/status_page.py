@@ -75,7 +75,8 @@ def render(cfg: dict) -> str:
 
     rows = "".join([
         _row(1, "Tests and count", "الاختبارات وعددها",
-             "{} passing{}".format(tests, ", {} failing".format(failed) if failed else ""), run, "ok" if tests else "pend"),
+             "{} passing{}".format(tests, ", {} failing".format(failed) if failed else ""), run,
+             "bad" if failed else ("ok" if tests else "pend")),
         _row(2, "Coverage", "التغطية", "{}% of lines".format(coverage), run, "ok" if coverage else "pend"),
         _row(3, "CI and last run", "التكامل الآلي وآخر تشغيل",
              "run {} on {} · commit {}".format(_esc(ci.get("runId")), _esc(ci.get("branch")), _esc(str(ci.get("commit"))[:7]))
