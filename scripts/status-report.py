@@ -49,12 +49,14 @@ def main() -> None:
     passed, failed = junit_counts(args.junit)
 
     e2e_passed = e2e_failed = 0
+    e2e_parsed = False
     if Path(args.e2e).exists():
         import re
 
         match = re.search(r"RESULT:\s*(\d+)\s*passed,\s*(\d+)\s*failed", Path(args.e2e).read_text())
         if match:
             e2e_passed, e2e_failed = int(match.group(1)), int(match.group(2))
+            e2e_parsed = True
 
     # The security row is green only when the end-to-end run proved the refusal and the audit row,
     # and the restore row only when a drill actually finished with ok: true.
@@ -65,6 +67,16 @@ def main() -> None:
 
     load = read_json(args.load)
     whats_new = read_json(args.whats_new).get("items", [])
+
+    # total counts every test that ran, passing or not; deriving it from the passing count alone is how
+    # a run came to read "33 passed, 3 failed, out of 33".
+    total = passed + failed + e2e_passed + e2e_failed
+    counts_reason = None
+    if Path(args.e2e).exists() and not e2e_parsed:
+        counts_reason = "the end-to-end log has no RESULT line, so its counts are unknown"
+    elif (passed + e2e_passed) + (failed + e2e_failed) != total or (failed + e2e_failed) > total - (passed + e2e_passed):
+        counts_reason = "the counts cannot all be true: %d passed + %d failed out of %d" % (
+            passed + e2e_passed, failed + e2e_failed, total)
 
     status = {
         "generated": True,
@@ -82,9 +94,11 @@ def main() -> None:
             "unit": passed,
             "integration": 0,
             "e2e": e2e_passed,
-            "total": passed + e2e_passed,
+            "total": total,
             "passed": passed + e2e_passed,
             "failed": failed + e2e_failed,
+            "valid": counts_reason is None,
+            "reason": counts_reason,
         },
         "coverage": {
             "statements": coverage.get("percent_covered", 0),
