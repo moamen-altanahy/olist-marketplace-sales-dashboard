@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from pydantic import BaseModel
 
-from . import aggregates, audit, hardening, observability as obs, state_notes, whats_new
+from . import aggregates, audit, demo_page, errors, hardening, limits, observability as obs, state_notes, whats_new
 from . import status_page as status_page_mod
 from .ui import PAGE
 
@@ -193,6 +193,12 @@ def report_error(body: ErrorReport, request: Request):
         return JSONResponse({"stored": False}, status_code=202)
     return JSONResponse({"stored": True}, status_code=202)
 
+@app.get("/api/limits")
+def api_limits():
+    """The limits the app enforces: from the database when it is seeded, from configuration otherwise."""
+    return limits.all()
+
+
 STATUS_CFG = {
     "name_en": "Olist Marketplace Sales Dashboard",
     "name_ar": "\u062a\u062d\u0644\u064a\u0644 \u0645\u0628\u064a\u0639\u0627\u062a \u0633\u0648\u0642 \u0623\u0648\u0644\u064a\u0633\u062a",
@@ -216,11 +222,8 @@ def status_page():
 
 
 @app.get("/demo", response_class=HTMLResponse)
-def demo_page():
-    page = status_page_mod.DEMO_HTML
-    page = page.replace("{name_en}", STATUS_CFG["name_en"]).replace("{name_ar}", STATUS_CFG["name_ar"]).replace("{repo}", STATUS_CFG["repo"])
-    page = page.replace("{validation}", '"/api/state-notes", { method: "POST", body: JSON.stringify({ state: "ZZ", body: "" })')
-    return HTMLResponse(page)
+def demo_page_route():
+    return HTMLResponse(demo_page.render(STATUS_CFG))
 
 
 @app.get("/api/ops/status")
