@@ -36,3 +36,11 @@ accounts, so an own-rows permission is not applicable here and the status page s
 - In-process rate limiter: per instance, not global.
 - No managed database backups: the restore drill is the evidence.
 - Serverless cold starts are included in the p95, reported as measured.
+
+## Deploy budget
+
+The host allows one hundred deployments a day across the whole programme, and a deploy hook and
+a git push spend the same allowance. That is why this repository deploys once per project per
+day, from a push to `main` (production) or `staging` (staging), and only when the work is
+batched. No deploy is spent to look at a setting or a route: a change is checked locally or it
+shows up on the next real deploy.
