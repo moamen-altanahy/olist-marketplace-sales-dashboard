@@ -107,3 +107,13 @@ def test_the_video_row_names_what_is_missing(status_file):
     html = status_page.render(dict(BASE))
     row = next(r for r in html.split("<tr>") if "Demo video and case study" in r)
     assert "walkthrough video" in row
+
+
+def test_an_impossible_test_triple_reads_pending_with_the_reason(status_file):
+    broken = dict(PROVEN)
+    broken["tests"] = {"unit": 33, "e2e": 0, "total": 33, "passed": 33, "failed": 3, "valid": False,
+                       "reason": "the counts cannot all be true: 33 passed + 3 failed out of 33"}
+    status_file(broken)
+    html = status_page.render(dict(BASE, staging=""))
+    assert "Pending: the counts cannot all be true" in html
+    assert "33 unit" not in html

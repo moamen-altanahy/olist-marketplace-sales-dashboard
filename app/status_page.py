@@ -86,7 +86,8 @@ def render(cfg: dict) -> str:
     run = ('<a href="{}" rel="noopener">run {}</a>'.format(_esc(ci.get("runUrl")), _esc(ci.get("runId")))
            if ci.get("runUrl") else None)
 
-    tests = (ci.get("tests") or {}).get("total") or 0
+    tests_doc = ci.get("tests") or {}
+    tests = tests_doc.get("total") or 0
     failed = (ci.get("tests") or {}).get("failed") or 0
     unit = (ci.get("tests") or {}).get("unit") or 0
     e2e = (ci.get("tests") or {}).get("e2e") or 0
@@ -109,7 +110,12 @@ def render(cfg: dict) -> str:
                 live + data_path if db_ok else None, "ok" if db_ok else "bad")
 
     # 2. tests and coverage
-    if not tests:
+    counts_valid = tests_doc.get("valid") is not False
+    if not counts_valid:
+        row2 = _row(2, "Tests and coverage", "الاختبارات والتغطية",
+                    "Pending: " + (tests_doc.get("reason") or "the recorded test counts cannot all be true"),
+                    run, "pend")
+    elif not tests:
         row2 = _row(2, "Tests and coverage", "الاختبارات والتغطية",
                     "Pending: no test run has been recorded for this deployment yet", run, "pend")
     else:
