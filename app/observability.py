@@ -65,8 +65,11 @@ def health_answer(app_name: str, db_check, extra=None):
 
 
 def ci_status(path: str = "status.json"):
-    """The file CI writes from a real run; the committed copy says generated:false until then."""
-    p = Path(path)
+    """The file CI writes from a real run; the committed copy says generated:false until then.
+
+    STATUS_FILE lets a test read its own fixture instead of whatever the checkout carries.
+    """
+    p = Path(os.environ.get("STATUS_FILE") or path)
     if p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
