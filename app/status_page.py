@@ -10,10 +10,27 @@ from __future__ import annotations
 import html as html_mod
 import json
 import os
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import observability
+
+
+SLEEPY_HOSTS = ("onrender.com", "railway.app", "up.railway.app", "fly.dev", "koyeb.app")
+
+
+def _staging_text(staging):
+    """Row 4: the staging host, and a warning when that host sleeps when idle."""
+    if not staging:
+        return "Pending: staging is a second deployment with its own database, not yet provisioned"
+    host = urllib.parse.urlparse(staging).hostname or staging
+    text = '<a href="{}" rel="noopener">{}</a> on <code>{}</code>'.format(
+        _esc(staging), _esc(staging), _esc(host))
+    if any(host.endswith(h) for h in SLEEPY_HOSTS):
+        text += (" &middot; this host sleeps when idle: the first request can take about a minute,"
+                 " so a slow first load is the host waking, not a broken deployment")
+    return text
 
 
 def _esc(value) -> str:
@@ -64,8 +81,8 @@ def render(cfg: dict) -> str:
              "run {} on {} · commit {}".format(_esc(ci.get("runId")), _esc(ci.get("branch")), _esc(str(ci.get("commit"))[:7]))
              if ci.get("runId") else "no run recorded", run, "ok" if ci.get("runId") else "pend"),
         _row(4, "Staging", "بيئة الاختبار",
-             '<a href="{}" rel="noopener">{}</a>'.format(_esc(staging), _esc(staging)) if staging
-             else "Pending: staging is provisioned as a second Vercel project with its own database", staging or None,
+             _staging_text(staging),
+             staging or None,
              "ok" if staging else "pend"),
         _row(5, "Security and audit log", "الأمان وسجل التدقيق",
              "audit log on every create (who, what, record, when, IP, request id) · admin-key only, append-only "
@@ -87,7 +104,7 @@ def render(cfg: dict) -> str:
              else "seed script in the repository; row count unavailable", repo + "/tree/main", "ok" if seed_rows is not None else "pend"),
     ])
 
-    build_commit = os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT") or "unknown"
+    build_commit = os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or "unknown"
     lag = ""
     if ci.get("commit") and not str(build_commit).startswith(str(ci.get("commit"))[:7]):
         lag = ('<p class="lag">The numbers above come from <code>{}</code> and this page was built from <code>{}</code>. '
