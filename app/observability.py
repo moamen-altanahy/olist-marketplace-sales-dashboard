@@ -55,7 +55,7 @@ def health_answer(app_name: str, db_check, extra=None):
         "status": "ok" if ok else "degraded",
         "app": app_name,
         "version": os.environ.get("APP_VERSION", "1.2.0"),
-        "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT", "dev"),
+        "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"),
         "uptimeSeconds": round(time.time() - STARTED_AT),
         "checks": checks,
     }
@@ -78,7 +78,7 @@ def ci_status(path: str = "status.json"):
 def status_answer(app_name: str, db_check, path: str = "status.json"):
     started = time.perf_counter()
     live = {"checkedAt": datetime.now(timezone.utc).isoformat(), "uptimeSeconds": round(time.time() - STARTED_AT),
-            "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION")}
+            "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION")}
     try:
         db_check()
         live["health"] = "ok"
