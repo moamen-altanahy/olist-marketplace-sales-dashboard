@@ -41,6 +41,7 @@ def main() -> None:
     parser.add_argument("--load", default="load-results.json")
     parser.add_argument("--e2e", default="e2e.log")
     parser.add_argument("--whats-new", default="docs/whats-new.json")
+    parser.add_argument("--staging", default=os.environ.get("STAGING_URL"))
     parser.add_argument("--drill", default="drill.json")
     parser.add_argument("--out", default="status.json")
     args = parser.parse_args()
@@ -109,6 +110,7 @@ def main() -> None:
         "load": {"p95Ms": load.get("p95Ms"), "requests": load.get("requests", 0), "errors": load.get("errors", 0)},
         "security": {"proven": security_proven},
         "restore": {"proven": restore_proven, "tables": len(drill.get("tables") or {})},
+        "staging": args.staging,
         "whatsNew": whats_new,
     }
     Path(args.out).write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
