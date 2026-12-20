@@ -46,7 +46,8 @@ def main() -> None:
     parser.add_argument("--out", default="status.json")
     args = parser.parse_args()
 
-    coverage = read_json(args.coverage).get("totals", {})
+    coverage_doc = read_json(args.coverage)
+    coverage = coverage_doc.get("totals", {})
     passed, failed = junit_counts(args.junit)
 
     e2e_passed = e2e_failed = 0
@@ -102,6 +103,9 @@ def main() -> None:
             "reason": counts_reason,
         },
         "coverage": {
+            # how many files the coverage tool actually measured: the page only calls the number
+            # real when it knows the size of what was measured, not just the percentage.
+            "files": len(coverage_doc.get("files") or {}),
             "statements": coverage.get("percent_covered", 0),
             "branches": coverage.get("percent_covered", 0),
             "functions": coverage.get("percent_covered", 0),
