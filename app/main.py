@@ -225,6 +225,24 @@ def status_page():
 def demo_page_route():
     return HTMLResponse(demo_page.render(STATUS_CFG))
 
+@app.get("/demo/video")
+def demo_video():
+    """The walkthrough recording that lives in this repo, served by the app itself.
+
+    The deployment's static output is not served, so the app has to answer the route; the file is
+    put in the build by includeFiles in vercel.json.
+    """
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+
+    recording = Path(__file__).resolve().parents[1] / "docs" / "walkthrough-video.mp4"
+    if not recording.exists():
+        raise HTTPException(status_code=404, detail="the recording is not in this build")
+    return FileResponse(str(recording), media_type="video/mp4",
+                        headers={"Cache-Control": "public, max-age=300"})
+
+
 
 @app.get("/api/ops/status")
 def ops_status():

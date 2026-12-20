@@ -195,13 +195,13 @@ def render(cfg: dict) -> str:
                 live + "/demo", "ok" if seed_rows is not None else "pend")
 
     # 9. the demo video and the case study
-    video = (root / "docs/walkthrough.mp4").exists()
+    video = (root / "docs/walkthrough-video.mp4").exists()
     case_study = (root / "docs/CASE-STUDY.md").exists()
     missing9 = [label for label, present in (("the walkthrough video", video), ("the case study", case_study)) if not present]
     row9 = _row(9, "Demo video and case study", "فيديو العرض ودراسة الحالة",
                 "a short walkthrough video and a written case study, both in docs/" if not missing9
                 else "Pending: {} not in docs/ yet".format(_esc(" and ".join(missing9))),
-                repo + "/blob/main/docs/walkthrough.mp4" if video else repo + "/blob/main/docs/CASE-STUDY.md",
+                repo + "/blob/main/docs/walkthrough-video.mp4" if video else repo + "/blob/main/docs/CASE-STUDY.md",
                 "ok" if not missing9 else "pend")
 
     rows = "".join([row1, row2, row3, row4, row5, row6, row7, row8, row9])
