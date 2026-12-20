@@ -121,8 +121,19 @@ def render(cfg: dict) -> str:
     else:
         cov_text = ("coverage: Pending - the coverage step reported no table in this run" if coverage is None
                     else "{}% of lines over {} files".format(coverage, cov_files))
+        # The numbers come from the latest CI run, fetched at request time; the build serving this
+        # page can be older, and saying so is the honest thing.
+        served_commit = (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT") or "")[:7]
+        ran_commit = str(ci.get("commit") or "")[:7]
+        if ran_commit and served_commit and ran_commit != served_commit:
+            build_note = " · numbers from run {} on commit {}, while the build serving this page is {}".format(
+                ci.get("runId") or "unknown", ran_commit, served_commit)
+        elif ran_commit:
+            build_note = " · numbers from run {} on commit {}".format(ci.get("runId") or "unknown", ran_commit)
+        else:
+            build_note = ""
         row2 = _row(2, "Tests and coverage", "الاختبارات والتغطية",
-                    "{} unit + {} end-to-end passing{} · {}".format(unit, e2e, ", {} failing".format(failed) if failed else "", cov_text),
+                    "{} unit + {} end-to-end passing{} · {}{}".format(unit, e2e, ", {} failing".format(failed) if failed else "", cov_text, build_note),
                     run, "bad" if failed else ("ok" if coverage is not None else "pend"))
 
     # 3. CI/CD and staging
