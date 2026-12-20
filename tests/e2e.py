@@ -46,7 +46,7 @@ def test_status():
 def test_status_page():
     r = get("/status")
     assert r.status_code == 200, r.status_code
-    assert "Status" in r.text and "Coverage" in r.text
+    assert "Status" in r.text and "Tests and coverage" in r.text
 
 
 def test_summary():
