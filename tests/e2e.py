@@ -46,7 +46,7 @@ def test_status():
 def test_status_page():
     r = get("/status")
     assert r.status_code == 200, r.status_code
-    assert "Status" in r.text and "Coverage" in r.text
+    assert "Status" in r.text and "Tests and coverage" in r.text
 
 
 def test_summary():
@@ -97,6 +97,17 @@ def test_audit_log():
     print("SECURITY: refusal proven and audit row present")
 
 
+def test_error_sink():
+    """The browser report is stored in this project's own database and counted back."""
+    empty = httpx.post(BASE + "/api/errors", json={}, timeout=20)
+    assert empty.status_code == 400, empty.status_code
+    sent = httpx.post(BASE + "/api/errors", json={"message": "e2e probe", "url": "/"}, timeout=20)
+    assert sent.status_code == 202, sent.status_code
+    summary = get("/api/errors/summary")
+    assert summary.status_code == 200, summary.status_code
+    assert (summary.json().get("count") or 0) >= 1, summary.text
+
+
 for name, fn in [
     ("health checks the database", test_health),
     ("status endpoint carries the CI numbers", test_status),
@@ -107,6 +118,7 @@ for name, fn in [
     ("the request id is echoed", test_request_id_is_echoed),
     ("the security headers are set", test_security_headers),
     ("SECURITY: audit row and admin-only read", test_audit_log),
+    ("an error report is stored and counted", test_error_sink),
 ]:
     check(name, fn)
 

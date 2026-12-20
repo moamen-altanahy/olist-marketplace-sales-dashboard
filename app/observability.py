@@ -55,7 +55,7 @@ def health_answer(app_name: str, db_check, extra=None):
         "status": "ok" if ok else "degraded",
         "app": app_name,
         "version": os.environ.get("APP_VERSION", "1.2.0"),
-        "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT", "dev"),
+        "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"),
         "uptimeSeconds": round(time.time() - STARTED_AT),
         "checks": checks,
     }
@@ -64,9 +64,47 @@ def health_answer(app_name: str, db_check, extra=None):
     return body, (200 if ok else 503)
 
 
+_STATUS_CACHE = {"doc": None, "at": 0.0}
+_STATUS_TTL_S = 60.0
+
+
+def _remote_status(path: str):
+    """The committed status.json for this deployment's branch, fetched at request time.
+
+    The build carries the file as it was BEFORE the run that produced it, so a page reading only its
+    own copy shows the previous run - and a first deploy shows the placeholder. Reading the committed
+    file costs no build. Any failure falls back to the local copy.
+    """
+    now = time.time()
+    if _STATUS_CACHE["doc"] is not None and now - _STATUS_CACHE["at"] < _STATUS_TTL_S:
+        return _STATUS_CACHE["doc"]
+    ref = os.environ.get("VERCEL_GIT_COMMIT_REF") or "main"
+    slug = os.environ.get("VERCEL_GIT_REPO_SLUG") or Path.cwd().name
+    url = os.environ.get("STATUS_URL") or "https://raw.githubusercontent.com/moamen-altanahy/{}/{}/status.json".format(slug, ref)
+    try:
+        import urllib.request
+
+        with urllib.request.urlopen(url, timeout=2.5) as response:
+            doc = json.loads(response.read().decode("utf-8"))
+        if isinstance(doc, dict):
+            _STATUS_CACHE["doc"] = doc
+            _STATUS_CACHE["at"] = now
+            return doc
+    except Exception:  # noqa: BLE001 - a page must render even when the network is not there
+        return None
+    return None
+
+
 def ci_status(path: str = "status.json"):
-    """The file CI writes from a real run; the committed copy says generated:false until then."""
-    p = Path(path)
+    """The file CI writes from a real run; the committed copy says generated:false until then.
+
+    STATUS_FILE lets a test read its own fixture instead of whatever the checkout carries.
+    """
+    if not os.environ.get("STATUS_FILE"):
+        remote = _remote_status(path)
+        if remote is not None:
+            return remote
+    p = Path(os.environ.get("STATUS_FILE") or path)
     if p.exists():
         try:
             return json.loads(p.read_text(encoding="utf-8"))
@@ -78,7 +116,7 @@ def ci_status(path: str = "status.json"):
 def status_answer(app_name: str, db_check, path: str = "status.json"):
     started = time.perf_counter()
     live = {"checkedAt": datetime.now(timezone.utc).isoformat(), "uptimeSeconds": round(time.time() - STARTED_AT),
-            "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION")}
+            "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION")}
     try:
         db_check()
         live["health"] = "ok"

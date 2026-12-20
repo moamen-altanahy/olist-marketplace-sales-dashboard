@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import aggregates  # noqa: E402
+from app import limits  # noqa: E402
 
 
 def main():
@@ -20,9 +21,14 @@ def main():
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
     counts = aggregates.seed()
+    if not isinstance(counts, dict):
+        print("the seed did not report counts; refusing to say it worked", file=sys.stderr)
+        return 1
+    limits_count = limits.seed()
     for table, n in counts.items():
-        print("%-24s %6d rows" % (table, n))
-    print("seeded")
+        print("SEED table=%s rows=%d" % (table, n))
+    print("SEED table=company_limits rows=%d" % limits_count)
+    print("SEED OK")
     return 0
 
 
