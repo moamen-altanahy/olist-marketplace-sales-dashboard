@@ -249,6 +249,20 @@ def ops_status():
     return obs.status_answer("olist", _db_check)
 
 
+CORS_ORIGIN = "https://moamen-altanahy.github.io"
+
+
+@app.get("/status.json")
+def status_json():
+    """The same numbers the status page shows, as JSON.
+
+    The portfolio reads this at request time, so the numbers cannot drift from the run that
+    produced them. It is public and carries no secret; the browser only needs the origin allowed.
+    """
+    body = obs.status_answer("olist", _db_check)
+    return JSONResponse(body, headers={"Access-Control-Allow-Origin": CORS_ORIGIN, "Vary": "Origin"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     page = PAGE.replace("{states}", "".join("<option>%s</option>" % x for x in states_list()))
