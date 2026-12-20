@@ -259,7 +259,11 @@ def status_json():
     The portfolio reads this at request time, so the numbers cannot drift from the run that
     produced them. It is public and carries no secret; the browser only needs the origin allowed.
     """
-    body = obs.status_answer("olist", _db_check)
+    # No database call here on purpose: this file is read on every portfolio page view, and its
+    # numbers are the CI record committed in status.json, not a live query. A reader who wants the
+    # live check can ask /api/health, which is where it belongs.
+    body = {"app": "olist", "ci": obs.ci_status(),
+            "live": {"note": "served from the committed CI record; /api/health runs the live check"}}
     return JSONResponse(body, headers={"Access-Control-Allow-Origin": CORS_ORIGIN, "Vary": "Origin"})
 
 
