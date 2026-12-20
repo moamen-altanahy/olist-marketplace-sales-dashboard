@@ -108,6 +108,15 @@ def test_error_sink():
     assert (summary.json().get("count") or 0) >= 1, summary.text
 
 
+def test_status_json_allows_the_portfolio_origin():
+    """The portfolio page reads this file from another origin, so the browser must be allowed to."""
+    r = get("/status.json", headers={"Origin": "https://moamen-altanahy.github.io"})
+    assert r.status_code == 200, r.status_code
+    assert r.headers.get("access-control-allow-origin") == "https://moamen-altanahy.github.io", r.headers.get("access-control-allow-origin")
+    body = r.json()
+    assert "ci" in body and "live" in body, sorted(body)
+
+
 for name, fn in [
     ("health checks the database", test_health),
     ("status endpoint carries the CI numbers", test_status),
@@ -119,6 +128,7 @@ for name, fn in [
     ("the security headers are set", test_security_headers),
     ("SECURITY: audit row and admin-only read", test_audit_log),
     ("an error report is stored and counted", test_error_sink),
+    ("status.json allows the portfolio origin", test_status_json_allows_the_portfolio_origin),
 ]:
     check(name, fn)
 
