@@ -2,7 +2,9 @@
 
 A sales dashboard built on **98,207 real orders** from the Olist Brazilian e-commerce public dataset (2017-01 to 2018-08). No generated rows, no placeholder numbers: every figure on the page is computed from the published CSVs by `pipeline.py`.
 
-**Live:** https://moamen-altanahy.github.io/olist-marketplace-sales-dashboard/
+**Live:** https://olist-marketplace-sales-dashboard.vercel.app — the dashboard served by the API over the PostgreSQL fact tables. Every figure is a SQL aggregate, and the status page at /status is rendered by the same service.
+
+**Static copy (fallback only):** https://moamen-altanahy.github.io/olist-marketplace-sales-dashboard/ reads the published JSON cube, so it can drift from the database. Use it only if the app is unreachable.
 
 > Note on naming: this is not the "Noor Store" project. It uses Olist data, so it is named after what it actually is.
 
@@ -66,7 +68,9 @@ tests/test_olist.py    9 tests
 
 قواعد التنظيف مذكورة كلها بالأرقام: استبعاد 625 طلب ملغي و609 غير متاح، واستبعاد 297 طلب خارج النافذة الزمنية. الإيراد = مجموع أسعار المنتجات، والشحن محسوب منفصلًا.
 
-**الرابط المباشر:** https://moamen-altanahy.github.io/olist-marketplace-sales-dashboard/
+**الرابط المباشر:** https://olist-marketplace-sales-dashboard.vercel.app — اللوحة يقدّمها الـ API من جداول الحقيقة في PostgreSQL، وكل رقم تجميع بـ SQL، وصفحة الحالة على /status يقدّمها نفس الخدمة.
+
+**نسخة ثابتة للاحتياط فقط:** https://moamen-altanahy.github.io/olist-marketplace-sales-dashboard/ تقرأ ملف JSON المنشور، فقد تختلف عن قاعدة البيانات. استخدمها فقط إذا تعذّر الوصول للتطبيق.
 
 المصدر: Olist Brazilian E-Commerce Public Dataset (Kaggle)، رخصة CC BY-NC-SA 4.0.
 
