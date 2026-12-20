@@ -160,7 +160,7 @@ STATUS_PAGE = """<!doctype html>
   <div class="kpi"><b>{p95}</b><span>p95 response / زمن الاستجابة</span></div>
  </div>
  <p class="note">commit <code>{commit}</code> · database check {db_ms} · checked {checked}</p></section>
- <section class="card"><h2 style="font-size:1.05rem;margin:0 0 6px">Last CI run / آخر تشغيل</h2>
+ <section class="card"><h2 style="font-size:1.05rem;margin:0 0 6px">Tests and coverage — last CI run / آخر تشغيل</h2>
   <p class="note">{ci}</p></section>
  <section class="card"><h2 style="font-size:1.05rem;margin:0 0 6px">What's new / الجديد</h2>
   <ul>{whats_new}</ul></section>
