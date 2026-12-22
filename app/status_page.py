@@ -38,6 +38,20 @@ def _esc(value) -> str:
     return html_mod.escape(str("" if value is None else value), quote=True)
 
 
+def _audit_summary_answers():
+    """True only when the public audit summary really answers.
+
+    The row's evidence link is that URL, so pointing at it while it errors would name a broken link
+    as proof. When it cannot answer, the evidence falls back to the run that proved the refusal.
+    """
+    from . import audit
+    try:
+        doc = audit.summary()
+        return isinstance(doc, dict) and doc.get("entries") is not None
+    except Exception:  # noqa: BLE001 - a status page must render even when a dependency is down
+        return False
+
+
 def _row(n, title, ar, value, evidence, state):
     ev = '<a href="{}" rel="noopener">evidence</a>'.format(_esc(evidence)) if evidence else ""
     return (
