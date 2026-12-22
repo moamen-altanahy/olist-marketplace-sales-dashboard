@@ -152,7 +152,7 @@ def render(cfg: dict) -> str:
                  "audit log of who changed what, when, from which IP and with which request id, admin-key only and append-only · "
                  "a test proves the refusal and the row".format(_esc(cfg.get("audit_text") or "permission checks on the write routes"))
                  if proven else "Pending: the end-to-end run has not yet proven the refusal and the audit row"),
-                (live + "/api/audit/summary") if proven else repo + "/blob/main/tests/e2e.py",
+                (live + "/api/audit/summary") if (proven and _audit_summary_answers()) else (ci.get("runUrl") or repo + "/blob/main/tests/e2e.py"),
                 "ok" if proven else "pend")
 
     # 5. performance
