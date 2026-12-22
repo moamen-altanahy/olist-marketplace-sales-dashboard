@@ -137,8 +137,9 @@ def summary():
         con = _connect()
         try:
             with con.cursor() as cur:
-                cur.execute("SELECT count(*) FROM audit_log")
-                total = cur.fetchone()[0]
+                # the connection hands back dict rows, so read them by name
+                cur.execute("SELECT count(*) AS n FROM audit_log")
+                total = cur.fetchone()["n"]
                 cur.execute("SELECT at, action, entity, entity_id, request_id FROM audit_log "
                             "ORDER BY at DESC LIMIT 1")
                 row = cur.fetchone()
@@ -149,9 +150,11 @@ def summary():
     total, row = _retry(run)
     last = None
     if row:
+        at = row.get("at")
         last = {
-            "at": row[0].isoformat() if hasattr(row[0], "isoformat") else str(row[0]),
-            "action": row[1], "entity": row[2], "entity_id": row[3], "request_id": row[4],
+            "at": at.isoformat() if hasattr(at, "isoformat") else str(at),
+            "action": row.get("action"), "entity": row.get("entity"),
+            "entity_id": row.get("entity_id"), "request_id": row.get("request_id"),
         }
     return {"entries": int(total), "last": last,
             "note": "the full log, with the actor and the IP, is admin-key only at /api/audit"}
