@@ -81,10 +81,14 @@ def _remote_status(path: str):
     ref = os.environ.get("VERCEL_GIT_COMMIT_REF") or "main"
     slug = os.environ.get("VERCEL_GIT_REPO_SLUG") or Path.cwd().name
     url = os.environ.get("STATUS_URL") or "https://raw.githubusercontent.com/moamen-altanahy/{}/{}/status.json".format(slug, ref)
+    # a cache-buster and a real timeout: the CDN serves raw.githubusercontent for minutes, and 2.5 s
+    # was short enough that a slow fetch silently fell back to a stale copy
+    url += ("&" if "?" in url else "?") + "cb=%d" % int(now)
     try:
         import urllib.request
 
-        with urllib.request.urlopen(url, timeout=2.5) as response:
+        request = urllib.request.Request(url, headers={"Cache-Control": "no-store"})
+        with urllib.request.urlopen(request, timeout=8) as response:
             doc = json.loads(response.read().decode("utf-8"))
         if isinstance(doc, dict):
             _STATUS_CACHE["doc"] = doc
@@ -100,17 +104,24 @@ def ci_status(path: str = "status.json"):
 
     STATUS_FILE lets a test read its own fixture instead of whatever the checkout carries.
     """
+    p = Path(os.environ.get("STATUS_FILE") or path)
+    local = None
+    if p.exists():
+        try:
+            local = json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            local = {"generated": False, "note": "status.json is not valid JSON"}
+    # The deployment carries the record of the run that produced it (the deploy job copies it in),
+    # so the copy in the bundle is the first thing to believe. The remote fetch is only the fallback
+    # for a build whose file is still the placeholder - and it used to win over a correct local copy,
+    # which is how a page kept naming the previous run while serving the next one.
+    if isinstance(local, dict) and local.get("generated"):
+        return local
     if not os.environ.get("STATUS_FILE"):
         remote = _remote_status(path)
         if remote is not None:
             return remote
-    p = Path(os.environ.get("STATUS_FILE") or path)
-    if p.exists():
-        try:
-            return json.loads(p.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            return {"generated": False, "note": "status.json is not valid JSON"}
-    return {"generated": False, "note": "written by CI, never by hand"}
+    return local or {"generated": False, "note": "written by CI, never by hand"}
 
 
 def status_answer(app_name: str, db_check, path: str = "status.json"):
