@@ -45,3 +45,21 @@ is not.
 - No restore drill recorded.
 - No staging deployment with its own database.
 - Source-level tests depend on data the repo does not ship.
+
+## D-006 - The pipeline deploys, not the host's git build
+
+**Chosen.** The `deploy` job in CI runs `vercel deploy --prod` from the commit the tests just passed on,
+after pulling in the `status.json` that the same run wrote. The project's Ignored Build Step is set to
+`exit 0`, so the host no longer builds on push: there is one deployer and it has the numbers.
+
+**Rejected.** Letting the host build on push and treating CI as a reporter only.
+
+**Why.** The host's build starts the moment the push lands, minutes before CI can write `status.json`, so
+the bundle it produces always carried the previous run's record: the deployed commit and the commit named
+in `/status.json` disagreed. Worse, the `deploy` job had been silently doing nothing for weeks - the
+`VERCEL_TOKEN` secret was empty, so it printed "the host deploys from the repository itself" and exited 0,
+which is why every deployment on this project came from the git integration and the mismatch never went away.
+
+**Cost.** A red CI run now means the site did not move. That is the intended reading: a stale page is
+better than a page serving numbers nobody tested. Docs-only pushes are skipped by a gate so they do not
+spend a deployment.
