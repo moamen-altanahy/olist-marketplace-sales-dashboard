@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-22T06:49:27.958504+00:00",
-  "commit": "9654ae388adac33151e65af8a58aedfd5bad20bc",
+  "generatedAt": "2026-12-22T11:45:01.227746+00:00",
+  "commit": "9f21f0023237cc150d71b48852ce4a31ae89283f",
   "branch": "main",
-  "runId": "50993849834",
-  "runUrl": "https://github.com/moamen-altanahy/olist-marketplace-sales-dashboard/actions/runs/50993849834",
+  "runId": "51048921575",
+  "runUrl": "https://github.com/moamen-altanahy/olist-marketplace-sales-dashboard/actions/runs/51048921575",
   "tests": {
     "unit": 55,
     "integration": 0,
@@ -17,13 +17,13 @@
   },
   "coverage": {
     "files": 19,
-    "statements": 81.72999191592562,
-    "branches": 81.72999191592562,
-    "functions": 81.72999191592562,
-    "lines": 81.72999191592562
+    "statements": 82.96,
+    "branches": 82.96,
+    "functions": 82.96,
+    "lines": 82.96
   },
   "load": {
-    "p95Ms": 38.8,
+    "p95Ms": 118.9,
     "requests": 200,
     "errors": 0
   },
