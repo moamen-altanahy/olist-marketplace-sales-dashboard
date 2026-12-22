@@ -377,11 +377,42 @@ def post_state_note(n: NoteIn, request: Request):
     body = " ".join(n.body.split())
     if len(body) < 3 or len(body) > state_notes.NOTE_MAX:
         raise HTTPException(400, "note must be 3 to %d characters" % state_notes.NOTE_MAX)
+    # Spam guard on a public form: links and identical copies are refused, and the rule is stated on
+    # the form so a person is never surprised by it.
+    lowered = body.lower()
+    if "http://" in lowered or "https://" in lowered or "www." in lowered:
+        raise HTTPException(400, "links are not accepted in a note")
+    if body in state_notes.recent_bodies():
+        raise HTTPException(409, "that exact note is already the most recent one; identical text is refused")
     row = state_notes.add_note(n.state, body)
     if row is None:
         raise HTTPException(429, "note limit reached")
     audit.record(request, "create", "state_note", row.get("id"), {"state": n.state})
     return _with_state(row)
+
+
+@app.post("/api/state-notes/{note_id}/hide")
+def hide_note(note_id: int, request: Request):
+    """Moderation. Admin key only; the row and its audit trail stay."""
+    if not audit.is_admin(request):
+        raise HTTPException(401, "moderation is admin only (X-Admin-Key)")
+    row = state_notes.set_hidden(note_id, True)
+    if row is None:
+        raise HTTPException(404, "no note with that id")
+    audit.record(request, "hide", "state_note", note_id)
+    return row
+
+
+@app.delete("/api/state-notes/{note_id}")
+def delete_note(note_id: int, request: Request):
+    """Remove a note outright. Admin key only; the audit log keeps the record of the delete."""
+    if not audit.is_admin(request):
+        raise HTTPException(401, "deleting a note is admin only (X-Admin-Key)")
+    row = state_notes.delete(note_id)
+    if row is None:
+        raise HTTPException(404, "no note with that id")
+    audit.record(request, "delete", "state_note", note_id)
+    return row
 
 
 @app.get("/api/audit")

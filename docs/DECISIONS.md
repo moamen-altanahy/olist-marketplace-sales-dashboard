@@ -62,6 +62,21 @@ without holding the key. On 9654ae3, the public summary at /api/audit/summary an
 the 401, writes once and asserts the audit row exists. That is the claim this repository stands behind;
 anything a page says beyond it is a claim without a test.
 
+## Public writes, and what guards them
+
+The state-note form is public on purpose: a visitor should be able to try a write. What guards it:
+
+**Rate limit.** 10 writes per 10 minutes per client, answering 429 with Retry-After.
+
+**Spam guard.** A note containing a link is refused with 400; text identical to one already stored is
+refused with 409. Both rules are stated on the form.
+
+**Moderation and delete.** `POST /api/state-notes/{id}/hide` hides without destroying the row;
+`DELETE /api/state-notes/{id}` removes it. Both need the admin key, and both write an audit row, so
+the record of a removal outlives the row.
+
+**Audit.** Every accepted write writes an append-only row with the request id.
+
 ## Limits of the free tier
 
 - No restore drill recorded.

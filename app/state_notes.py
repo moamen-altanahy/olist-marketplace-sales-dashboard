@@ -45,6 +45,9 @@ def init():
                 state TEXT NOT NULL,
                 body TEXT NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+            # moderation without destroying the record: a hidden note stays in the table and in the
+            # audit trail, and stops being listed.
+            con.execute("ALTER TABLE " + TABLE + " ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false")
             con.commit()
         finally:
             con.close()
@@ -60,7 +63,7 @@ def list_notes(limit=100):
         con = _connect()
         try:
             rows = con.execute("SELECT id, state, body, created_at FROM " + TABLE +
-                               " ORDER BY id DESC LIMIT " + str(int(limit))).fetchall()
+                               " WHERE hidden = false ORDER BY id DESC LIMIT " + str(int(limit))).fetchall()
             for r in rows:
                 r["created_at"] = r["created_at"].isoformat()
             return rows
@@ -84,6 +87,54 @@ def add_note(state, body):
             con.commit()
             row["created_at"] = row["created_at"].isoformat()
             return row
+        finally:
+            con.close()
+
+    return _retry(run)
+
+
+def set_hidden(note_id, hidden=True):
+    """Moderation: hide or restore a note. The row and its audit trail stay."""
+    init()
+
+    def run():
+        con = _connect()
+        try:
+            row = con.execute("UPDATE " + TABLE + " SET hidden = %s WHERE id = %s RETURNING id, hidden",
+                              (bool(hidden), int(note_id))).fetchone()
+            con.commit()
+            return row
+        finally:
+            con.close()
+
+    return _retry(run)
+
+
+def delete(note_id):
+    """Remove a note outright. The audit log keeps the record of the delete."""
+    init()
+
+    def run():
+        con = _connect()
+        try:
+            row = con.execute("DELETE FROM " + TABLE + " WHERE id = %s RETURNING id", (int(note_id),)).fetchone()
+            con.commit()
+            return row
+        finally:
+            con.close()
+
+    return _retry(run)
+
+
+def recent_bodies(limit=200):
+    """The last few bodies, for the duplicate guard: the same text twice is spam, not a note."""
+    init()
+
+    def run():
+        con = _connect()
+        try:
+            rows = con.execute("SELECT body FROM " + TABLE + " ORDER BY id DESC LIMIT %s", (int(limit),)).fetchall()
+            return [r["body"] for r in rows]
         finally:
             con.close()
 
