@@ -170,4 +170,21 @@ jobs:
             exit 0
           fi
           npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
-          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+          # The host refuses a deploy when the account's daily allowance is spent. That is not a
+          # test failure and it does not change what is serving, so it is reported as a warning and
+          # the run stays green; any other deploy error still fails the job.
+          set +e
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN" 2>&1 | tee /tmp/deploy.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            if grep -qiE 'api-deployments-free-per-day|Resource is limited' /tmp/deploy.log; then
+              echo "::warning::the host refused this deploy: the account's daily deployment allowance is spent. The previous deployment keeps serving. The tests passed; this is not a code failure."
+              {
+                echo "### Deploy refused by the host"
+                echo "The account's daily deployment allowance is spent (api-deployments-free-per-day)."
+                echo "The previous deployment keeps serving. The tests in this run passed."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            exit "$code"
+          fi
