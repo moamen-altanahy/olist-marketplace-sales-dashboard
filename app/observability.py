@@ -8,6 +8,7 @@ serves the numbers CI wrote. Nothing here invents a number.
 from __future__ import annotations
 
 import json
+from collections import deque
 import os
 import time
 import uuid
@@ -31,6 +32,7 @@ class AccessLog(BaseHTTPMiddleware):
         rid = getattr(request.state, "request_id", "") or request.headers.get("x-request-id", "") or uuid.uuid4().hex
         response.headers.setdefault("X-Request-ID", rid)
         ms = (time.perf_counter() - started) * 1000
+        record_latency(ms)
         log("info", "request", requestId=rid, method=request.method,
             path=request.url.path, status=response.status_code, ms=round(ms, 1))
         return response
@@ -127,7 +129,8 @@ def ci_status(path: str = "status.json"):
 def status_answer(app_name: str, db_check, path: str = "status.json"):
     started = time.perf_counter()
     live = {"checkedAt": datetime.now(timezone.utc).isoformat(), "uptimeSeconds": round(time.time() - STARTED_AT),
-            "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION")}
+            "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION"),
+            "latency": latency_summary()}
     try:
         db_check()
         live["health"] = "ok"
@@ -205,3 +208,22 @@ def render_status_page(name_en: str, name_ar: str, payload: dict) -> str:
         commit=live.get("commit") or ci.get("commit") or "dev",
         db_ms="n/a" if live.get("dbMs") is None else "{} ms".format(live.get("dbMs")),
         checked=live.get("checkedAt", ""), ci=run, whats_new=items)
+
+# Server-side latency, measured in the process that answers the requests. The load test gives a p95
+# for a burst; this gives the p50 and p95 of what real visitors got since this instance started.
+_LATENCY = {"samples": deque(maxlen=500)}
+
+
+def record_latency(ms):
+    _LATENCY["samples"].append(float(ms))
+
+
+def latency_summary():
+    samples = sorted(_LATENCY["samples"])
+    if not samples:
+        return {"samples": 0, "p50Ms": None, "p95Ms": None, "maxMs": None}
+
+    def at(q):
+        return round(samples[min(len(samples) - 1, int(q * len(samples)))], 1)
+
+    return {"samples": len(samples), "p50Ms": at(0.5), "p95Ms": at(0.95), "maxMs": round(samples[-1], 1)}

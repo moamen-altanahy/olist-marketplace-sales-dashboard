@@ -38,6 +38,18 @@ def _esc(value) -> str:
     return html_mod.escape(str("" if value is None else value), quote=True)
 
 
+def _server_latency_text():
+    """The percentiles this process actually served, next to the burst the load test measured."""
+    try:
+        doc = observability.latency_summary()
+    except Exception:  # noqa: BLE001
+        return ""
+    if not doc.get("samples"):
+        return " · server p50/p95: no requests measured since this instance started"
+    return " · server p50 {} ms / p95 {} ms over {} requests since this instance started".format(
+        doc["p50Ms"], doc["p95Ms"], doc["samples"])
+
+
 def _audit_summary_answers():
     """True only when the public audit summary really answers.
 
@@ -171,11 +183,11 @@ def render(cfg: dict) -> str:
 
     # 5. performance
     row5 = _row(5, "Performance", "الأداء",
-                ("p95 {} ms over {} requests in the load test · {} · {} · database check {} ms now".format(
+                ("p95 {} ms over {} requests in the load test · {} · {} · database check {} ms now{}".format(
                     p95, (ci.get("load") or {}).get("requests") or 0,
                     ("{} indexes on the read path".format(index_count) if index_count is not None
                      else "indexes: Pending - the database did not report them"),
-                    _esc(cfg.get("cache_text") or "no cache layer"), db_ms)
+                    _esc(cfg.get("cache_text") or "no cache layer"), db_ms, _server_latency_text())
                  if p95 else "Pending: no load test number in this run"),
                 run, "ok" if (p95 and index_count) else "pend")
 
