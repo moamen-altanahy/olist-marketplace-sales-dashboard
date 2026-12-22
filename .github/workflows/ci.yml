@@ -139,7 +139,11 @@ jobs:
           set -eo pipefail
           changed=$(git show --name-only --pretty=format: HEAD | sed '/^$/d')
           echo "files in this commit:"; printf '%s\n' "$changed"
-          if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(docs/|README|LICENSE|.*\.md$)'; then
+          # no pipe into grep -q here: on a large commit grep exits early, printf dies of SIGPIPE,
+          # pipefail turns that into "no non-doc files", and a real code change was skipped as
+          # docs-only. A here-string has no such edge.
+          non_docs=$(grep -vE '^(docs/|README|LICENSE|.*\.md$)' <<< "$changed" || true)
+          if [ -n "$changed" ] && [ -z "$non_docs" ]; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "docs-only push: nothing to deploy, and no deployment is spent on it"
           else
