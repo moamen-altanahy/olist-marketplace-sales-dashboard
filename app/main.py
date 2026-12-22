@@ -383,3 +383,12 @@ def get_audit(request: Request):
     if not audit.is_admin(request):
         raise HTTPException(401, "audit log is admin only (X-Admin-Key)")
     return {"entries": audit.entries()}
+
+
+@app.get("/api/audit/summary")
+def get_audit_summary():
+    """Public and redacted: every write is recorded, and here is the last one.
+
+    The full log stays behind the admin key; this is the part a stranger can check without it.
+    """
+    return audit.summary()

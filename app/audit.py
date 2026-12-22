@@ -124,3 +124,34 @@ def entries(limit=50):
             con.close()
 
     return _retry(run)
+
+def summary():
+    """Public and redacted: how many writes are recorded, and the last one.
+
+    No actor and no IP here - those stay behind the admin key on /api/audit. This exists so anyone
+    can see that every write is recorded, which is the part the standard asks to be visible.
+    """
+    init()
+
+    def run():
+        con = _connect()
+        try:
+            with con.cursor() as cur:
+                cur.execute("SELECT count(*) FROM audit_log")
+                total = cur.fetchone()[0]
+                cur.execute("SELECT at, action, entity, entity_id, request_id FROM audit_log "
+                            "ORDER BY at DESC LIMIT 1")
+                row = cur.fetchone()
+            return total, row
+        finally:
+            con.close()
+
+    total, row = _retry(run)
+    last = None
+    if row:
+        last = {
+            "at": row[0].isoformat() if hasattr(row[0], "isoformat") else str(row[0]),
+            "action": row[1], "entity": row[2], "entity_id": row[3], "request_id": row[4],
+        }
+    return {"entries": int(total), "last": last,
+            "note": "the full log, with the actor and the IP, is admin-key only at /api/audit"}

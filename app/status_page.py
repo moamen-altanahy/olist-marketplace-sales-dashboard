@@ -143,7 +143,8 @@ def render(cfg: dict) -> str:
                     _esc(ci.get("runId")), _esc(ci.get("branch")), _esc(str(ci.get("commit"))[:7]), _staging_text(staging))
                  if ci.get("runId") else
                  "Pending: no CI run recorded · staging: {}".format(_staging_text(staging))),
-                run, "ok" if (ci.get("runId") and staging) else "pend")
+                (repo + "/actions?query=branch%3Astaging") if staging else run,
+                "ok" if (ci.get("runId") and staging) else "pend")
 
     # 4. security
     row4 = _row(4, "Security", "الأمان",
@@ -151,7 +152,7 @@ def render(cfg: dict) -> str:
                  "audit log of who changed what, when, from which IP and with which request id, admin-key only and append-only · "
                  "a test proves the refusal and the row".format(_esc(cfg.get("audit_text") or "permission checks on the write routes"))
                  if proven else "Pending: the end-to-end run has not yet proven the refusal and the audit row"),
-                (ci.get("runUrl") or repo + "/blob/main/tests/e2e.py") if proven else repo + "/blob/main/tests/e2e.py",
+                (live + "/api/audit/summary") if proven else repo + "/blob/main/tests/e2e.py",
                 "ok" if proven else "pend")
 
     # 5. performance

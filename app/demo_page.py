@@ -56,6 +56,12 @@ PROBES = [
         "note": "The health check that reads the database, and the status page with the CI numbers.",
         "js": "show('health', await call('/api/health'));",
     },
+    {
+        "id": "audit",
+        "title": "8. The audit log records every write",
+        "note": "A public, redacted count of the writes that are recorded and the last one. The full log, with the actor and the IP, needs the admin key.",
+        "js": "show('audit', await call('/api/audit/summary'));",
+    },
 ]
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
