@@ -126,7 +126,7 @@ def ci_status(path: str = "status.json"):
     return local or {"generated": False, "note": "written by CI, never by hand"}
 
 
-def status_answer(app_name: str, db_check, path: str = "status.json"):
+def status_answer(app_name: str, db_check, path: str = "status.json", errors_count=None):
     started = time.perf_counter()
     live = {"checkedAt": datetime.now(timezone.utc).isoformat(), "uptimeSeconds": round(time.time() - STARTED_AT),
             "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT", "dev"), "region": os.environ.get("VERCEL_REGION"),
@@ -139,6 +139,15 @@ def status_answer(app_name: str, db_check, path: str = "status.json"):
         live["health"] = "degraded"
         live["dbMs"] = round((time.perf_counter() - started) * 1000, 1)
         live["error"] = str(exc)[:160]
+    # The 24-hour error count, measured on this request rather than typed anywhere. When it cannot
+    # be read the answer carries null and the reason, never a zero nobody measured.
+    if errors_count is not None:
+        try:
+            live["errors24h"] = int(errors_count())
+            live["errors24hNote"] = None
+        except Exception as exc:  # noqa: BLE001
+            live["errors24h"] = None
+            live["errors24hNote"] = "the count could not be read: " + str(exc)[:140]
     return {"app": app_name, "ci": ci_status(path), "live": live}
 
 

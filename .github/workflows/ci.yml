@@ -103,7 +103,8 @@ jobs:
         run: |
           python scripts/status-report.py --coverage coverage.json --junit junit.xml \
             --load load-results.json --e2e e2e.log --drill drill.json \
-            --whats-new docs/whats-new.json --staging https://olist-marketplace-sales-dashboard-s.vercel.app --out status.json
+            --whats-new docs/whats-new.json --staging https://olist-marketplace-sales-dashboard-s.vercel.app --out status.json \
+            --live https://olist-marketplace-sales-dashboard.vercel.app
       - uses: actions/upload-artifact@v4
         if: always()
         with:
