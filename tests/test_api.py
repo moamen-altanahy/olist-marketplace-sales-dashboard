@@ -2,6 +2,8 @@
 import json
 import os
 
+import pytest
+
 from app import main, state_notes
 
 
@@ -9,12 +11,21 @@ def note_row(state="SP", body="Freight is the story here"):
     return {"id": 1, "state": state, "body": body, "created_at": "2026-12-08T10:00:00+00:00"}
 
 
+# Every test below that reads the cube needs Postgres: the cube lives there, and without a database
+# the app answers 503 by design. Without one they skip with that reason instead of failing, so a
+# local run is green or honest. CI sets DATABASE_URL, so they run there.
+needs_db = pytest.mark.skipif(
+    not os.environ.get("DATABASE_URL"),
+    reason="needs Postgres: the cube is read from the database, and without one the app answers 503 by design",
+)
+
 # The published cube is the reference the API has to agree with; the app itself never reads it.
 PUBLISHED = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                         "data", "cube.json"), encoding="utf-8"))
 
 
 # --------------------------------------------------------------- error handling
+@needs_db
 def test_health_reports_the_dataset(client):
     body = client.get("/api/health").json()
     assert body["ok"] is True
@@ -37,6 +48,7 @@ def test_a_hostile_request_id_is_replaced(client):
     assert len(response.headers["X-Request-ID"]) == 16
 
 
+@needs_db
 def test_an_unexpected_failure_answers_json_with_the_request_id(monkeypatch):
     from fastapi.testclient import TestClient
 
@@ -103,6 +115,7 @@ def test_notes_are_limited_per_client(client, monkeypatch):
 
 
 # ------------------------------------------------------------------- the cube
+@needs_db
 def test_the_default_overview_matches_the_dataset_total(client):
     body = client.get("/api/overview").json()
     assert body["kpi"]["orders"] == PUBLISHED["raw"]["orders"]
@@ -110,6 +123,7 @@ def test_the_default_overview_matches_the_dataset_total(client):
     assert body["states"] and body["categories"] and body["payments"]
 
 
+@needs_db
 def test_a_state_filter_narrows_the_numbers(client):
     full = client.get("/api/overview").json()
     part = client.get("/api/overview", params={"state": "SP"}).json()
@@ -117,28 +131,33 @@ def test_a_state_filter_narrows_the_numbers(client):
     assert [s["state"] for s in part["states"]] == ["SP"]
 
 
+@needs_db
 def test_a_month_range_keeps_only_those_months(client):
     body = client.get("/api/overview", params={"frm": "2017-05", "to": "2017-07"}).json()
     assert [m["month"] for m in body["monthly"]] == ["2017-05", "2017-06", "2017-07"]
     assert body["kpi"]["from"] == "2017-05" and body["kpi"]["to"] == "2017-07"
 
 
+@needs_db
 def test_an_unknown_state_is_refused_with_the_valid_ones(client):
     response = client.get("/api/overview", params={"state": "ZZ"})
     assert response.status_code == 400
     assert "SP" in response.json()["detail"]
 
 
+@needs_db
 def test_an_impossible_month_is_refused(client):
     assert client.get("/api/overview", params={"frm": "2016-01"}).status_code == 400
 
 
+@needs_db
 def test_the_same_filters_are_built_once():
     first = main.compute_cached("ALL", "", "")
     second = main.compute_cached("ALL", "", "")
     assert first is second
 
 
+@needs_db
 def test_overview_answers_304_to_a_repeat_visit(client):
     first = client.get("/api/overview")
     second = client.get("/api/overview", headers={"If-None-Match": first.headers["ETag"]})
@@ -146,6 +165,7 @@ def test_overview_answers_304_to_a_repeat_visit(client):
     assert second.content == b""
 
 
+@needs_db
 def test_meta_answers_304_to_a_repeat_visit(client):
     first = client.get("/api/meta")
     second = client.get("/api/meta", headers={"If-None-Match": first.headers["ETag"]})
@@ -153,6 +173,7 @@ def test_meta_answers_304_to_a_repeat_visit(client):
 
 
 # ------------------------------------------------------------------ downloads
+@needs_db
 def test_the_states_csv_is_a_download(client):
     response = client.get("/api/states.csv", params={"state": "SP"})
     assert response.status_code == 200
@@ -163,6 +184,7 @@ def test_the_states_csv_is_a_download(client):
     assert len(lines) == 2
 
 
+@needs_db
 def test_the_monthly_csv_matches_the_filter(client):
     body = client.get("/api/overview", params={"frm": "2018-01", "to": "2018-03"}).json()
     rows = client.get("/api/monthly.csv", params={"frm": "2018-01", "to": "2018-03"}).text
@@ -170,6 +192,7 @@ def test_the_monthly_csv_matches_the_filter(client):
     assert len(lines) - 1 == len(body["monthly"]) == 3
 
 
+@needs_db
 def test_the_categories_csv_lists_the_top_lines(client):
     lines = client.get("/api/categories.csv").text.lstrip("\ufeff").strip().splitlines()
     assert lines[0] == "category,item_revenue,items"
@@ -183,16 +206,19 @@ def test_notes_answer_503_when_no_database_is_configured(client, monkeypatch):
     assert client.get("/api/state-notes").status_code == 503
 
 
+@needs_db
 def test_a_note_on_an_unknown_state_is_refused(client, monkeypatch):
     monkeypatch.setattr(state_notes, "enabled", lambda: True)
     assert client.post("/api/state-notes", json={"state": "ZZ", "body": "سبب التحرك"}).status_code == 400
 
 
+@needs_db
 def test_a_note_that_is_too_short_is_refused(client, monkeypatch):
     monkeypatch.setattr(state_notes, "enabled", lambda: True)
     assert client.post("/api/state-notes", json={"state": "SP", "body": "ا"}).status_code == 400
 
 
+@needs_db
 def test_a_saved_note_comes_back_with_the_state_numbers(client, monkeypatch):
     monkeypatch.setattr(state_notes, "enabled", lambda: True)
     monkeypatch.setattr(state_notes, "add_note", lambda state, body: note_row(state, body))
@@ -203,6 +229,7 @@ def test_a_saved_note_comes_back_with_the_state_numbers(client, monkeypatch):
     assert body["orders"] > 0 and body["revenue"] > 0
 
 
+@needs_db
 def test_the_note_list_carries_the_state_numbers(client, monkeypatch):
     monkeypatch.setattr(state_notes, "enabled", lambda: True)
     monkeypatch.setattr(state_notes, "list_notes", lambda: [note_row()])
@@ -210,6 +237,7 @@ def test_the_note_list_carries_the_state_numbers(client, monkeypatch):
     assert note["state"] == "SP" and note["orders"] > 0
 
 
+@needs_db
 def test_the_page_carries_the_what_changed_badge(client):
     body = client.get("/").text
     assert "upgrade-badge" in body
