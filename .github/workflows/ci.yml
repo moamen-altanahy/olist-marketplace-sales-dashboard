@@ -136,70 +136,13 @@ jobs:
           git push
 
   deploy:
+    # Vercel deploys this repository from its own git integration on every push to main. A second
+    # deployment from here doubled the account's daily spend and helped exhaust it, so this job now
+    # only records what happened. One push, one deployment.
     needs: test
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Decide whether this push needs a deployment
-        id: gate
-        run: |
-          set -eo pipefail
-          changed=$(git show --name-only --pretty=format: HEAD | sed '/^$/d')
-          echo "files in this commit:"; printf '%s\n' "$changed"
-          # no pipe into grep -q here: on a large commit grep exits early, printf dies of SIGPIPE,
-          # pipefail turns that into "no non-doc files", and a real code change was skipped as
-          # docs-only. A here-string has no such edge.
-          non_docs=$(grep -vE '^(docs/|README|LICENSE|.*\.md$)' <<< "$changed" || true)
-          if [ -n "$changed" ] && [ -z "$non_docs" ]; then
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "docs-only push: nothing to deploy, and no deployment is spent on it"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
-      # The test job commits the status numbers back to the branch before this job starts. Take that
-      # file into the deployment without moving off the triggering commit, so the bundle carries the
-      # record of this run and the commit it names is the commit the host reports serving.
-      - name: Bring in the status numbers this run just wrote
-        if: github.ref_name == 'main'
-        run: |
-          set -eo pipefail
-          git fetch --depth=1 origin main
-          git checkout origin/main -- status.json
-          git status --short
-          node -e "const s=require('./status.json'); console.log('status.json names', (s.ci&&s.ci.commit||s.commit||'?').slice(0,7))"
-      - name: Deploy to Vercel
-        if: steps.gate.outputs.deploy == 'true'
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          # staging is a second Vercel project on the staging branch, not a preview deployment:
-          # previews on the free plan answer 302 to Vercel Authentication, so a stranger cannot open them.
-          VERCEL_PROJECT_ID: ${{ github.ref_name == 'staging' && secrets.VERCEL_PROJECT_ID_STAGING || secrets.VERCEL_PROJECT_ID }}
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "No VERCEL_TOKEN secret yet: the host deploys from the repository itself."
-            exit 0
-          fi
-          npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
-          # The host refuses a deploy when the account's daily allowance is spent. That is not a
-          # test failure and it does not change what is serving, so it is reported as a warning and
-          # the run stays green; any other deploy error still fails the job.
-          set +e
-          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN" 2>&1 | tee /tmp/deploy.log
-          code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then
-            if grep -qiE 'api-deployments-free-per-day|Resource is limited' /tmp/deploy.log; then
-              echo "::warning::the host refused this deploy: the account's daily deployment allowance is spent. The previous deployment keeps serving. The tests passed; this is not a code failure."
-              {
-                echo "### Deploy refused by the host"
-                echo "The account's daily deployment allowance is spent (api-deployments-free-per-day)."
-                echo "The previous deployment keeps serving. The tests in this run passed."
-              } >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            exit "$code"
-          fi
+      - name: Note the deployment path
+        run: echo "Vercel deploys this repository from its git integration; CI does not deploy."
+
