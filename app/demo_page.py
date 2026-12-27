@@ -87,9 +87,9 @@ function show(id, text) { document.getElementById('out-' + id).textContent = tex
 async function call(path, options) {
   const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, options || {}));
   const body = await res.text();
-  return res.status + ' ' + res.statusText + (res.headers.get('retry-after') ? ' (Retry-After ' + res.headers.get('retry-after') + ')' : '') + '\n' + body.slice(0, 700);
+  return res.status + ' ' + res.statusText + (res.headers.get('retry-after') ? ' (Retry-After ' + res.headers.get('retry-after') + ')' : '') + '\\n' + body.slice(0, 700);
 }
-const RUNNERS = __RUNNERS__;
+const RUNNERS = [__RUNNERS__];
 document.querySelectorAll('button[data-probe]').forEach(function (b) {
   b.addEventListener('click', async function () {
     const which = b.dataset.probe;
