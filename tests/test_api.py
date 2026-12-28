@@ -241,5 +241,8 @@ def test_the_note_list_carries_the_state_numbers(client, monkeypatch):
 def test_the_page_carries_the_what_changed_badge(client):
     body = client.get("/").text
     assert "upgrade-badge" in body
-    assert '"tests": 35' in body
+    badge = body.split('id="upgrade-badge"', 1)[1].split("</script>", 1)[0]
+    # the chip carries no typed count: it reads this app's own status.json, so it cannot drift
+    assert "fetch('/status.json'" in badge
+    assert '"tests":' not in badge
     assert "what changed" in body
