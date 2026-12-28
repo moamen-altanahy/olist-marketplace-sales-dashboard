@@ -57,7 +57,8 @@ jobs:
         run: |
           npm ci --prefix ui
           npm run typecheck --prefix ui
-          npm run test --prefix ui
+          set -o pipefail
+          npm run test --prefix ui 2>&1 | tee ui-test.log
           npm run build --prefix ui
           git diff --exit-code -- app/static || {
             echo "::error::app/static is out of date: run 'npm run build --prefix ui' and commit the output"
@@ -123,7 +124,7 @@ jobs:
       - name: Status numbers from this run
         run: |
           python scripts/status-report.py --coverage coverage.json --junit junit.xml \
-            --load load-results.json --e2e e2e.log --browser browser.log --drill drill.json \
+            --load load-results.json --e2e e2e.log --browser browser.log --ui ui-test.log --drill drill.json \
             --whats-new docs/whats-new.json --staging https://olist-marketplace-sales-dashboard-s.vercel.app --out status.json \
             --live https://olist-marketplace-sales-dashboard.vercel.app
       - uses: actions/upload-artifact@v4

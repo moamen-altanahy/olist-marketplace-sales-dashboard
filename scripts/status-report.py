@@ -62,6 +62,7 @@ def main() -> None:
     parser.add_argument("--load", default="load-results.json")
     parser.add_argument("--e2e", default="e2e.log")
     parser.add_argument("--browser", default="browser.log")
+    parser.add_argument("--ui", default="ui-test.log")
     parser.add_argument("--whats-new", default="docs/whats-new.json")
     parser.add_argument("--staging", default=os.environ.get("STAGING_URL"))
     parser.add_argument("--live", default=os.environ.get("LIVE_URL"),
@@ -101,6 +102,19 @@ def main() -> None:
         if failed_match:
             browser_failed = int(failed_match.group(1))
 
+    # The TypeScript unit tests report through node's TAP output: "# pass 3" and "# fail 0".
+    ui_passed = ui_failed = 0
+    if Path(args.ui).exists():
+        import re as _re_ui
+
+        ui_text = Path(args.ui).read_text()
+        ui_pass = _re_ui.search(r"# pass (\d+)", ui_text)
+        ui_fail = _re_ui.search(r"# fail (\d+)", ui_text)
+        if ui_pass:
+            ui_passed = int(ui_pass.group(1))
+        if ui_fail:
+            ui_failed = int(ui_fail.group(1))
+
     drill = read_json(args.drill)
     restore_proven = drill.get("ok") is True
 
@@ -109,13 +123,13 @@ def main() -> None:
 
     # total counts every test that ran, passing or not; deriving it from the passing count alone is how
     # a run came to read "33 passed, 3 failed, out of 33".
-    total = passed + failed + e2e_passed + e2e_failed + browser_passed + browser_failed
+    total = passed + failed + e2e_passed + e2e_failed + browser_passed + browser_failed + ui_passed + ui_failed
     counts_reason = None
     if Path(args.e2e).exists() and not e2e_parsed:
         counts_reason = "the end-to-end log has no RESULT line, so its counts are unknown"
-    elif (passed + e2e_passed + browser_passed) + (failed + e2e_failed + browser_failed) != total or (failed + e2e_failed + browser_failed) > total - (passed + e2e_passed + browser_passed):
+    elif (passed + e2e_passed + browser_passed + ui_passed) + (failed + e2e_failed + browser_failed + ui_failed) != total or (failed + e2e_failed + browser_failed + ui_failed) > total - (passed + e2e_passed + browser_passed + ui_passed):
         counts_reason = "the counts cannot all be true: %d passed + %d failed out of %d" % (
-            passed + e2e_passed + browser_passed, failed + e2e_failed + browser_failed, total)
+            passed + e2e_passed + browser_passed + ui_passed, failed + e2e_failed + browser_failed + ui_failed, total)
 
     status = {
         "generated": True,
@@ -133,10 +147,11 @@ def main() -> None:
             "unit": passed,
             "integration": 0,
             "browser": browser_passed,
+            "ui": ui_passed,
             "e2e": e2e_passed,
             "total": total,
-            "passed": passed + e2e_passed + browser_passed,
-            "failed": failed + e2e_failed + browser_failed,
+            "passed": passed + e2e_passed + browser_passed + ui_passed,
+            "failed": failed + e2e_failed + browser_failed + ui_failed,
             "valid": counts_reason is None,
             "reason": counts_reason,
         },
