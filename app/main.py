@@ -5,6 +5,7 @@ import json
 import logging
 import os
 
+from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
@@ -13,6 +14,7 @@ from pydantic import BaseModel
 from . import aggregates, audit, demo_page, errors, hardening, limits, observability as obs, state_notes, whats_new
 from . import status_page as status_page_mod
 from .ui import PAGE
+from pathlib import Path
 
 log = logging.getLogger("olist.sales")
 
@@ -37,6 +39,11 @@ def states_list():
     return dims()["state"]
 
 app = FastAPI(title="Olist marketplace", docs_url="/docs", redoc_url=None)
+
+# The dashboard's browser code is TypeScript compiled to app/static; the page loads it as a module.
+_STATIC = Path(__file__).resolve().parent / "static"
+if _STATIC.is_dir():
+    app.mount("/static", StaticFiles(directory=str(_STATIC)), name="static")
 app.add_middleware(hardening.Hardening)
 
 

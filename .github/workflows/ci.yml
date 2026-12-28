@@ -51,6 +51,18 @@ jobs:
           set -eo pipefail
           python scripts/seed-aggregates.py
 
+      - name: Build the dashboard's TypeScript
+        # The page loads compiled TypeScript, so a type error or a build that was not re-run must fail here
+        # rather than ship. The build writes into app/static, which the app serves and the bundle carries.
+        run: |
+          npm ci --prefix ui
+          npm run typecheck --prefix ui
+          npm run test --prefix ui
+          npm run build --prefix ui
+          git diff --exit-code -- app/static || {
+            echo "::error::app/static is out of date: run 'npm run build --prefix ui' and commit the output"
+            exit 1
+          }
       - name: Tests with coverage
         run: |
           coverage run -m pytest -q --junitxml=junit.xml

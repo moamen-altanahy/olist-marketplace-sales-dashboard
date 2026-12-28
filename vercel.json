@@ -7,7 +7,8 @@
       "config": {
         "includeFiles": [
           "docs/walkthrough-video.mp4",
-          "status.json"
+          "status.json",
+          "app/static/*"
         ]
       }
     }
