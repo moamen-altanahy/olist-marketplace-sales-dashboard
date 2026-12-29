@@ -35,3 +35,17 @@ def test_every_module_the_page_needs_is_served():
     for name in ("dashboard.js", "format.js", "notes.js"):
         response = client.get(f"/static/{name}")
         assert response.status_code == 200, name
+
+
+def test_the_demo_page_may_run_its_own_script():
+    """The demo page is a document, so it needs the page policy; the JSON policy blocks its script."""
+    response = client.get("/demo")
+    assert response.status_code == 200
+    policy = response.headers["content-security-policy"]
+    assert "script-src 'self' 'unsafe-inline'" in policy
+    assert "default-src 'none'" not in policy
+
+
+def test_the_json_api_keeps_the_strict_policy():
+    response = client.get("/api/health")
+    assert "default-src 'none'" in response.headers["content-security-policy"]

@@ -101,7 +101,10 @@ class Hardening(BaseHTTPMiddleware):
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-        page = request.url.path in ("/", "/docs", "/openapi.json")
+        # Any answer that is a document gets the page policy. Keying on a short path list meant /demo
+        # and /status got the JSON policy, whose default-src 'none' blocks their own inline scripts.
+        content_type = str(response.headers.get("content-type", ""))
+        page = content_type.startswith("text/html") or request.url.path in ("/", "/docs", "/openapi.json")
         response.headers.setdefault("Content-Security-Policy", PAGE_CSP if page else API_CSP)
         if request.url.path.startswith("/api/") and request.method == "GET":
             response.headers.setdefault("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
