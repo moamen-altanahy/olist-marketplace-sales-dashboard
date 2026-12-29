@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-28T16:25:25.486607+00:00",
-  "commit": "f56707547c1602d39207cdbd158f4fa35cdda264",
+  "generatedAt": "2026-12-29T08:08:55.414273+00:00",
+  "commit": "1949f90c1e0b0f2ade04c6cf58a0307f4a771a42",
   "branch": "main",
-  "runId": "52336198567",
-  "runUrl": "https://github.com/moamen-altanahy/olist-marketplace-sales-dashboard/actions/runs/52336198567",
+  "runId": "52478621699",
+  "runUrl": "https://github.com/moamen-altanahy/olist-marketplace-sales-dashboard/actions/runs/52478621699",
   "tests": {
     "unit": 63,
     "integration": 0,
@@ -26,17 +26,17 @@
   },
   "errors24h": {
     "count": 0,
-    "measuredAt": "2026-12-28T16:25:27.513154+00:00",
+    "measuredAt": "2026-12-29T08:08:57.175199+00:00",
     "source": "https://olist-marketplace-sales-dashboard.vercel.app/api/ops/status"
   },
   "load": {
-    "p95Ms": 21.3,
-    "p50Ms": 10.4,
+    "p95Ms": 22.8,
+    "p50Ms": 14.3,
     "requests": 200,
     "errors": 0,
     "samples": 200,
     "minSamples": 30,
-    "warmupMs": 39.6,
+    "warmupMs": 104.4,
     "note": null
   },
   "security": {
