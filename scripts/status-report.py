@@ -62,7 +62,7 @@ def main() -> None:
     parser.add_argument("--load", default="load-results.json")
     parser.add_argument("--e2e", default="e2e.log")
     parser.add_argument("--browser", default="browser.log")
-    parser.add_argument("--ui", default="ui-test.log")
+    parser.add_argument("--ui", default="")
     parser.add_argument("--whats-new", default="docs/whats-new.json")
     parser.add_argument("--staging", default=os.environ.get("STAGING_URL"))
     parser.add_argument("--live", default=os.environ.get("LIVE_URL"),
@@ -104,7 +104,7 @@ def main() -> None:
 
     # The TypeScript unit tests report through node's TAP output: "# pass 3" and "# fail 0".
     ui_passed = ui_failed = 0
-    if Path(args.ui).exists():
+    if args.ui and Path(args.ui).exists():
         import re as _re_ui
 
         ui_text = Path(args.ui).read_text()
