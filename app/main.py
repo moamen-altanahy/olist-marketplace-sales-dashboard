@@ -280,10 +280,15 @@ def status_json():
     return JSONResponse(body, headers={"Access-Control-Allow-Origin": CORS_ORIGIN, "Vary": "Origin"})
 
 
+# The page is public and its numbers are a published cube; the shell changes only when the data
+# does. A minute of cache keeps repeat visits from waking the database for the same eleven kilobytes.
+PAGE_CACHE = "public, max-age=60, stale-while-revalidate=300"
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     page = PAGE.replace("{states}", "".join("<option>%s</option>" % x for x in states_list()))
-    return page.replace("</body>", whats_new.BADGE + "</body>")
+    return HTMLResponse(page.replace("</body>", whats_new.BADGE + "</body>"), headers={"Cache-Control": PAGE_CACHE})
 
 
 @app.get("/api/health")
