@@ -113,7 +113,8 @@ PAGE = r"""<!doctype html>
   .empty{padding:18px;text-align:center;color:var(--dim);font-size:12px}
   @media(max-width:700px){
     .app{padding:12px 10px 20px}
-    .head .status{font-size:15px}.head .crumb{font-size:10px;max-width:190px}
+    .head .status{font-size:15px;white-space:normal;line-height:1.25}.head .crumb{font-size:10px;max-width:190px}
+    .brand{min-width:0}.head{min-width:0;flex:1 1 auto}
     .mark{font-size:15px;padding-inline-end:10px}.brand{gap:10px}
     .card{padding:12px}.gauge{max-width:238px}.gval{font-size:32px}
     .tree{max-height:330px;overflow:auto;-webkit-overflow-scrolling:touch}
