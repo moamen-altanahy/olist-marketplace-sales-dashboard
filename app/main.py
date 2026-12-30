@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from pydantic import BaseModel
 
-from . import aggregates, audit, demo_page, errors, hardening, limits, observability as obs, state_notes, whats_new
+from . import aggregates, audit, dashboard, demo_page, errors, hardening, limits, observability as obs, state_notes, whats_new
 from . import status_page as status_page_mod
 from .ui import PAGE
 from pathlib import Path
@@ -307,6 +307,9 @@ def _health_body():
                 "categories": len(d["category"]), "dataset": "Olist Brazilian E-Commerce"}
     except Exception:
         return {"ok": False, "dataset": "Olist Brazilian E-Commerce"}
+
+
+dashboard.install(app)
 
 
 @app.get("/api/meta")
