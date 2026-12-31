@@ -54,6 +54,11 @@ FILES: list[tuple[str, str]] = [
 ]
 
 
+def _cell(value):
+    """A driver can hand back bytes on a database whose encoding it cannot read; CSV needs text."""
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else value
+
+
 def _connect():
     import psycopg
     from psycopg.rows import dict_row
@@ -74,7 +79,7 @@ def export(out: Path, conn=None) -> dict:
             if rows:
                 writer.writerow(list(rows[0].keys()))
                 for row in rows:
-                    writer.writerow([row[k] for k in rows[0].keys()])
+                    writer.writerow([_cell(row[k]) for k in rows[0].keys()])
         counts[name] = len(rows)
     return counts
 
