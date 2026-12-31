@@ -54,6 +54,16 @@ def test_every_fact_key_has_its_dimension_row(exported):
 
 
 @needs_db
+def test_no_value_came_back_as_a_python_bytes_literal(exported):
+    """A database whose encoding the driver cannot read hands back bytes; the CSV must still be text."""
+    counts, path = exported
+    for name in counts:
+        for row in _read(path / f"{name}.csv"):
+            for value in row.values():
+                assert not value.startswith("b'") and not value.startswith('b"'), f"{name}.csv carries {value!r}"
+
+
+@needs_db
 def test_the_committed_files_are_that_export(exported):
     counts, path = exported
     committed = Path(__file__).resolve().parents[1] / "data" / "star"
