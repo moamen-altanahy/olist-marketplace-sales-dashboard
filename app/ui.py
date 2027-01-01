@@ -16,3 +16,11 @@ _NHTML = """<section id="statenotes"><h2>\u0645\u0644\u0627\u062d\u0638\u0627\u0
 
 
 PAGE = PAGE.replace('<div class="row" id="dls"></div>', '<div class="row" id="dls"></div>' + _NHTML + _NCSS, 1)
+
+# The footer badge: tests and coverage read from this app's own status file at load, hidden when
+# the file is missing. No version number is printed, because no app carries one it can vouch for.
+FOOTER_BADGE = r"""<div id="footer-badge" hidden style="text-align:center;font-size:12px;line-height:1.5;color:#52636d;padding:16px 12px 20px;font-family:'Segoe UI',Tahoma,Arial,sans-serif"></div>
+<script id="footer-badge-script">(function(){var e=document.getElementById('footer-badge');if(!e)return;
+function put(s){if(!s)return false;var t=s.tests&&typeof s.tests.total==='number'?s.tests.total:null;var c=s.coverage?(s.coverage.lines!=null?s.coverage.lines:s.coverage.statements):null;if(t==null&&c==null)return false;var p=[];if(t!=null)p.push(t+' tests');if(c!=null)p.push((Math.round(c*10)/10)+'% coverage');e.textContent=p.join(' \u00b7 ');e.hidden=false;return true;}
+fetch('/status.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(s){if(put(s))return;throw 0;}).catch(function(){fetch('/api/status',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(s){put(s);}).catch(function(){});});})();</script>"""
+PAGE = PAGE.replace('</body>', FOOTER_BADGE + '</body>')
